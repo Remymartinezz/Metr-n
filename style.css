@@ -1049,3 +1049,14 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 .days .ddots .ddot { width: 7px; height: 7px; margin: 0; background: var(--line); }
 .days button[aria-pressed="true"] .ddots .ddot:not([style]) { background: color-mix(in srgb, var(--bg) 30%, transparent); }
 .days .ddots.off { opacity: .35; }
+/* Choisir un domaine : les jours montrent alors ce domaine fait ou non */
+.dom-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.dom-pick .chip { padding: 6px 12px; font-size: 13.5px; }
+.dom-pick .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.days .dmark { display: grid; place-items: center; height: 14px; margin-top: 4px; }
+.days .dmark .ddot { width: 10px; height: 10px; margin: 0; background: var(--line); }
+.days button[aria-pressed="true"] .dmark:not(.on) .ddot { background: color-mix(in srgb, var(--bg) 30%, transparent); }
+.days .dmark.off { opacity: .35; }
+.dom-pick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -24px; margin-right: -24px; padding: 0 24px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 32px), transparent); }
+.dom-pick::-webkit-scrollbar { display: none; }
+.dom-pick .chip { flex: none; white-space: nowrap; }

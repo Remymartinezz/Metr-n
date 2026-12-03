@@ -217,7 +217,7 @@ function onColor(cssVar) {
 // Sur un domaine, tout l'écran prend sa couleur : --accent (vive) et --accent-on (texte dessus)
 function applyFocusTheme(phone) {
   const f = ui.filter;
-  if (!ui.onboarding && f !== 'all') {
+  if (!ui.onboarding && f !== 'all' && (ui.tab || 'today') === 'today') {   // la couleur du domaine seulement sur le journal
     phone.classList.add('focused');
     phone.style.setProperty('--accent', `var(--dom-${f}-focus)`);
     phone.style.setProperty('--accent-on', onColor(`--dom-${f}-focus`));
@@ -263,7 +263,7 @@ function render() {
 const TAB_ICONS = {
   today: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>`,
   balance: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>`,
-  settings: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`,
 };
 function renderTabbar() {
   const bar = $('#tabbar');
@@ -271,7 +271,7 @@ function renderTabbar() {
   if (bar.hidden) return;
   const tab = ui.tab || 'today';
   bar.setAttribute('aria-label', 'Navigation');
-  bar.innerHTML = [['today', `Aujourd'hui`, 'tab'], ['balance', `Équilibre`, 'tab'], ['settings', `Réglages`, 'open-settings']].map(([id, n, act]) =>
+  bar.innerHTML = [['today', `Aujourd'hui`, 'tab'], ['balance', `Équilibre`, 'tab'], ['settings', `Réglages`, 'tab']].map(([id, n, act]) =>
     `<button data-act="${act}" data-v="${id}"${act === 'tab' ? ` aria-current="${tab === id}"` : ``}>${TAB_ICONS[id]}<span>${n}</span></button>`).join('');
 }
 // Assez de recul pour la vue sur 30 jours ?
@@ -700,6 +700,11 @@ function viewDashboard() {
   // Les cartes s'empilent : on descend pour tout voir, rien n'est caché sur le côté
   const stack = slides.length ? `<div class="stack">${slides.map(([n, html]) => `<div class="stack-item" data-card="${esc(n)}">${html}</div>`).join('')}</div>` : ``;
 
+  // Réglages : une vraie page, comme les deux autres onglets
+  if (tab === 'settings') return `
+  <div class="hero hero-flat">${brand}<header class="head"><h1 class="h1">Réglages</h1></header></div>
+  <section class="blk settings-page">${viewSettings()}</section>`;
+
   // Aujourd'hui : une ligne de résumé, puis ton journal tout de suite
   if (tab === 'today') {
     const dl = S.logs.filter(l => l.day === ui.day), dn = dl.length, dt = dl.reduce((a, l) => a + l.h, 0);
@@ -709,7 +714,7 @@ function viewDashboard() {
     ${brand}
     <header class="head">
       <div class="head-line"><h1 class="h1">${esc(dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1))}</h1>
-        <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.filter !== 'all' || ui.show !== 'all'}">${FILTER}</button></div>
+        <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.show !== 'all'}">${FILTER}</button></div>
       <p class="today-sum">${esc(sum)}</p>
     </header>
     ${stack}
@@ -831,18 +836,21 @@ function viewTracker() {
   // Regroupé par domaine (sauf quand un domaine est filtré)
   const groups = ui.filter !== 'all' ? [[ui.filter, list]] : ORDER.map(id => [id, list.filter(h => h.domain === id)]).filter(g => g[1].length);
   return `<div id="habits-blk">
-    ${ui.filter !== 'all' || ui.show !== 'all' ? `<div class="active-filters">
-      ${ui.filter !== 'all' ? `<button class="afil" data-act="filter" data-v="all"><i class="ddot sh-${ui.filter}" style="background:var(--dom-${ui.filter}-focus)"></i>${esc(dname(ui.filter))} <span>✕</span></button>` : ``}
+    ${ui.show !== 'all' ? `<div class="active-filters">
       ${ui.show !== 'all' ? `<button class="afil" data-act="show" data-v="all">${SHOW[ui.show]} <span>✕</span></button>` : ``}
     </div>` : ``}
 
+    ${doms.length > 1 ? `<div class="dom-pick" role="group" aria-label="Voir un domaine">
+      <button class="chip" data-act="filter" data-v="all" aria-pressed="${ui.filter === 'all'}">Tout</button>
+      ${doms.map(id => `<button class="chip" data-act="filter" data-v="${id}" aria-pressed="${ui.filter === id}"><i class="ddot sh-${id}" style="background:var(--dom-${id})" aria-hidden="true"></i>${esc(dname(id))}</button>`).join('')}
+    </div>` : ``}
     <div class="days" role="group" aria-label="Choisir un jour">
       ${lastDays().map(d => {
-        // Un point par domaine : en couleur si quelque chose y a été noté ce jour-là
-        const dt = new Date(d + 'T12:00'), before = d < dayKey(S.start);
-        const got = doms.filter(id => S.logs.some(l => l.day === d && l.domain === id));
-        const label = `${dt.toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric' })} : ${got.length ? got.map(dname).join(', ') : `rien de noté`}`;
-        return `<button data-act="day" data-v="${d}" aria-pressed="${ui.day === d}" aria-label="${esc(label)}"><small>${dt.toLocaleDateString('fr-CH', { weekday: 'narrow' })}</small><b>${dt.getDate()}</b><span class="ddots${before ? ' off' : ''}" aria-hidden="true">${doms.map(id => `<i class="ddot sh-${id}"${got.includes(id) ? ` style="background:var(--dom-${id})"` : ``}></i>`).join('')}</span></button>`;
+        // Un seul repère par jour : « Tout » = quelque chose de noté ; un domaine choisi = ce domaine fait ou non
+        const dt = new Date(d + 'T12:00'), before = d < dayKey(S.start), f = ui.filter;
+        const got = S.logs.some(l => l.day === d && (f === 'all' || l.domain === f));
+        const label = `${dt.toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric' })} : ${got ? `noté` : `rien de noté`}${f === 'all' ? `` : ` en ${dname(f)}`}`;
+        return `<button data-act="day" data-v="${d}" aria-pressed="${ui.day === d}" aria-label="${esc(label)}"><small>${dt.toLocaleDateString('fr-CH', { weekday: 'narrow' })}</small><b>${dt.getDate()}</b><span class="dmark${before ? ' off' : ''}${got ? ' on' : ''}" aria-hidden="true"><i class="ddot${f === 'all' ? '' : ` sh-${f}`}"${got ? ` style="background:${f === 'all' ? 'currentColor' : `var(--dom-${f})`}"` : ``}></i></span></button>`;
       }).join('')}
     </div>
 
@@ -854,53 +862,10 @@ function viewTracker() {
     <button class="add" data-act="add">+ Ajouter une habitude</button>
 </div>`;
 }
-function openSheet(id) { ui.sheetBack = ui.sheet === 'tracker' && id !== 'tracker' ? 'tracker' : null; ui.sheet = id; renderSheet(); }
-function renderSheet() {
-  const sh = $('#sheet'), panel = $('#sheet-panel');
-  const wasOpen = !sh.hidden;
-  const show = html => { sh.hidden = false; if (wasOpen) panel.style.animation = 'none'; panel.innerHTML = html; };
-
-  panel.classList.toggle('tall', ui.sheet === 'tracker');
-  if (ui.sheet === 'tracker') {
-    return show(`<div class="grab"></div>
-      <div class="tracker-top"><h2 class="h2">Mon tracker</h2><button class="icon-btn" data-act="close-sheet" aria-label="Fermer">✕</button></div>
-      ${viewTracker()}`);
-  }
-
-  // Filtres : un seul bouton rond sur le tableau de bord, tout se règle ici
-  if (ui.sheet === 'filters') {
-    const doms = ORDER.filter(id => S.habits.some(h => h.domain === id));
-    const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
-    return show(`
-      <div class="grab"></div>
-      <h2 class="h2" style="margin-bottom:6px">Filtrer</h2>
-      <span class="lbl">Domaine</span>
-      <div class="chips">
-        <button class="chip" data-act="filter" data-v="all" aria-pressed="${ui.filter === 'all'}">Tout</button>
-        ${doms.map(id => `<button class="chip" data-act="filter" data-v="${id}" aria-pressed="${ui.filter === id}"><i class="ddot sh-${id}" style="background:var(--dom-${id})"></i>${esc(dname(id))}</button>`).join('')}
-      </div>
-      <span class="lbl">Afficher</span>
-      <div class="seg">${Object.entries(SHOW).map(([id, n]) => `<button data-act="show" data-v="${id}" aria-pressed="${ui.show === id}">${n}</button>`).join('')}</div>
-      <div class="sheet-actions"><button class="cta" data-act="close-sheet">Terminé</button></div>`);
-  }
-
-  // Pause de 5 minutes : il gonfle et se dégonfle, tu respires avec lui
-  if (ui.sheet === 'breathe') {
-    return show(`
-      <div class="grab"></div>
-      <h2 class="h2" style="margin-bottom:6px">Pause de 5 minutes</h2>
-      <p class="cap" style="margin:0;text-align:left;padding:0">Inspire quand il gonfle, souffle quand il se dégonfle. Rien d'autre à faire.</p>
-      <div class="breathe-art"><i></i><i></i><i></i>${chick({ mood: 'closed', pal: 'repos', look: [0, 0], deco: true })}</div>
-      <p class="bcount" id="bcount">5:00</p>
-      <div class="sheet-actions"><button class="cta" data-act="close-sheet">Terminer</button></div>`);
-  }
-
-  if (ui.sheet === 'settings') {
-    const perm = typeof Notification === 'undefined' ? 'non-supporte' : Notification.permission;
-    return show(`
-      <div class="grab"></div>
-      <h2 class="h2" style="margin-bottom:6px">Réglages</h2>
-
+// Réglages : le même contenu, en page (onglet du bas) ou en feuille (démo)
+function viewSettings() {
+  const perm = typeof Notification === 'undefined' ? 'non-supporte' : Notification.permission;
+  return `
       <span class="lbl">Mon rythme</span>
       <div class="seg">${RHYTHMS.map(([id, n]) => `<button data-act="rhythm" data-v="${id}" aria-pressed="${S.rhythm === id}">${n}</button>`).join('')}</div>
       <p class="cap" style="margin-top:10px;text-align:left;padding:0">Calme : plus de sport, de social et de projets. Chargé (examens) : plus d'études, moins de sport et de social. Ta mesure se déplace, sans jugement.</p>
@@ -940,6 +905,50 @@ function renderSheet() {
       <button class="erow" data-act="restart-today"><span><b>Repartir d'aujourd'hui</b><br><small>Garde tes habitudes, range l'historique : on recommence à observer</small></span><span class="chev">›</span></button>
       <button class="erow" data-act="retake"><span><b>Refaire le questionnaire</b><br><small>4 questions, ton tracker sera recomposé</small></span><span class="chev">›</span></button>
       <button class="erow" data-act="wipe"><span><b>Tout remettre à zéro</b><br><small>Efface tes habitudes et ton historique</small></span><span class="chev">›</span></button>
+`;
+}
+function openSheet(id) { ui.sheetBack = ui.sheet === 'tracker' && id !== 'tracker' ? 'tracker' : null; ui.sheet = id; renderSheet(); }
+function renderSheet() {
+  const sh = $('#sheet'), panel = $('#sheet-panel');
+  const wasOpen = !sh.hidden;
+  const show = html => { sh.hidden = false; if (wasOpen) panel.style.animation = 'none'; panel.innerHTML = html; };
+  if (!ui.sheet && ui.tab === 'settings') { sh.hidden = true; ui.noAnim = true; render(); return; }
+
+  panel.classList.toggle('tall', ui.sheet === 'tracker');
+  if (ui.sheet === 'tracker') {
+    return show(`<div class="grab"></div>
+      <div class="tracker-top"><h2 class="h2">Mon tracker</h2><button class="icon-btn" data-act="close-sheet" aria-label="Fermer">✕</button></div>
+      ${viewTracker()}`);
+  }
+
+  // Filtres : un seul bouton rond sur le tableau de bord, tout se règle ici
+  if (ui.sheet === 'filters') {
+    const doms = ORDER.filter(id => S.habits.some(h => h.domain === id));
+    const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
+    return show(`
+      <div class="grab"></div>
+      <h2 class="h2" style="margin-bottom:6px">Filtrer</h2>
+      <span class="lbl">Afficher</span>
+      <div class="seg">${Object.entries(SHOW).map(([id, n]) => `<button data-act="show" data-v="${id}" aria-pressed="${ui.show === id}">${n}</button>`).join('')}</div>
+      <div class="sheet-actions"><button class="cta" data-act="close-sheet">Terminé</button></div>`);
+  }
+
+  // Pause de 5 minutes : il gonfle et se dégonfle, tu respires avec lui
+  if (ui.sheet === 'breathe') {
+    return show(`
+      <div class="grab"></div>
+      <h2 class="h2" style="margin-bottom:6px">Pause de 5 minutes</h2>
+      <p class="cap" style="margin:0;text-align:left;padding:0">Inspire quand il gonfle, souffle quand il se dégonfle. Rien d'autre à faire.</p>
+      <div class="breathe-art"><i></i><i></i><i></i>${chick({ mood: 'closed', pal: 'repos', look: [0, 0], deco: true })}</div>
+      <p class="bcount" id="bcount">5:00</p>
+      <div class="sheet-actions"><button class="cta" data-act="close-sheet">Terminer</button></div>`);
+  }
+
+  if (ui.sheet === 'settings') {
+    return show(`
+      <div class="grab"></div>
+      <h2 class="h2" style="margin-bottom:6px">Réglages</h2>
+      ${viewSettings()}
       <div class="sheet-actions"><button class="cta" data-act="close-sheet">Terminé</button></div>`);
   }
 
@@ -1174,7 +1183,7 @@ document.addEventListener('click', e => {
       }
       break;
     // Réglages
-    case 'open-settings': openSheet('settings'); break;
+    case 'open-settings': ui.tab = 'settings'; render(); $('#screen').scrollTop = 0; break;
     case 'rhythm': S.rhythm = v; save(); renderSheet(); redraw(); break;
     case 'retake':
       ui.sheet = null; $('#sheet').hidden = true;

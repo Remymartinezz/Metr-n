@@ -561,24 +561,23 @@ const slStyle = k => `style="--sl:var(--sl-${k});--sl-i:var(--sl-${k}-ink);--sl-
 
 const nextHabit = () => S.habits.find(h => !doneOn(h.id, today()));
 
-// 1. Aujourd'hui : combien il en reste, et la prochaine à cocher
+// 1. Aujourd'hui : ce que tu as noté, jamais ce qu'il « reste » à faire
 function viewTodayCta() {
-  const left = S.habits.filter(h => !doneOn(h.id, today())), nxt = left[0];
+  const logs = S.logs.filter(l => l.day === today()), n = logs.length, time = logs.reduce((a, l) => a + l.h, 0);
   const title = !S.habits.length ? `Ajoute ta première habitude`
-    : left.length ? `Il te reste ${left.length} habitude${plural(left.length)}`
-    : `Tout est fait.`;
+    : n ? `${n} activité${plural(n)} notée${plural(n)}`
+    : `Qu’as-tu fait aujourd’hui ?`;
   const sub = !S.habits.length ? `Une seule, même petite, suffit pour commencer.`
-    : nxt ? `Prochaine : ${esc(nxt.name)} · ${fmtDur(nxt.h)}`
-    : `Profite de ta journée.`;
+    : n ? `${fmtDur(time)} aujourd’hui. Tu peux en ajouter quand tu veux.`
+    : `Note ce que tu as fait, sans pression.`;
   const btn = !S.habits.length ? `<button class="cta-btn" data-act="add">Ajouter une habitude</button>`
-    : nxt ? `<button class="cta-btn" data-act="toggle" data-v="${nxt.id}">C'est fait : ${esc(nxt.name)}</button>`
-    : `<button class="cta-btn" data-act="slide-name" data-v="Équilibre">Voir mon équilibre</button>`;
+    : `<button class="cta-btn" data-act="goto">${n ? `Voir mon journal` : `Noter une activité`}</button>`;
   return `<div class="card slide-card cta-card cta-today sl" ${slStyle('today')}>
     <p class="cta-eyebrow">Aujourd'hui</p>
     <h3 class="cta-title">${title}</h3>
     <p class="cta-sub">${sub}</p>
-    <div class="cta-row">${btn}${left.length ? `<button class="cta-link" data-act="goto" data-v="habits">Voir la liste</button>` : ``}</div>
-    <div class="cta-char">${chick({ mood: left.length || !S.habits.length ? 'open' : 'happy', acc: left.length || !S.habits.length ? [] : ['confetti'], deco: true })}</div>
+    <div class="cta-row">${btn}</div>
+    <div class="cta-char">${chick({ mood: n ? 'happy' : 'open', deco: true })}</div>
   </div>`;
 }
 
@@ -619,11 +618,12 @@ function viewDomainCta(m) {
   const mine = S.habits.filter(h => h.domain === id), left = mine.filter(h => !doneOn(h.id, today())), nxt = left[0];
   const state = daysActive() < 4 ? `On observe tes premiers jours` : WORDS[x.s].charAt(0).toUpperCase() + WORDS[x.s].slice(1);
   const sub = `${state} · ${fmt1(x.v)} h sur ${ui.period} jours`;
-  const btn = nxt ? `<button class="cta-btn" data-act="toggle" data-v="${nxt.id}">C'est fait : ${esc(nxt.name)}</button>` : `<button class="cta-btn" data-act="add">Ajouter une habitude ici</button>`;
+  const noted = mine.length - left.length;
+  const btn = `<button class="cta-btn" data-act="goto">Noter une activité</button>`;
   return `<div class="card slide-card cta-card cta-domain" style="--dc:var(--dom-${id}-focus)">
     <p class="cta-eyebrow">Domaine · ${mine.length} habitude${plural(mine.length)}</p>
     <h3 class="cta-title">${esc(x.name)}</h3>
-    <p class="cta-sub">${sub}${left.length ? `<br>${left.length} à cocher aujourd'hui` : mine.length ? `<br>Tout est fait aujourd'hui` : ``}</p>
+    <p class="cta-sub">${sub}${noted ? `<br>${noted} notée${plural(noted)} aujourd'hui` : ``}</p>
     <div class="cta-row">${btn}<button class="cta-link" data-act="filter" data-v="all">Voir tous les domaines</button></div>
     <span class="cta-initial" aria-hidden="true">${esc(x.name.charAt(0))}</span>
     ${x.s === 'high'
@@ -687,7 +687,7 @@ function viewDashboard() {
   const slides = tab === 'balance' ? balanceSlides(m) : todaySlides(m);
   if (ui.slideName) { const k = slides.findIndex(s => s[0] === ui.slideName); if (k >= 0) ui.slide = k; ui.slideName = null; }
   ui.slide = Math.min(ui.slide || 0, Math.max(0, slides.length - 1));
-  const SHOW = { all: `Tout`, todo: `À faire`, done: `Fait` };
+  const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
 
   return `
   <div class="hero">
@@ -789,10 +789,10 @@ function viewTracker() {
   const list = inDom.filter(h => ui.show === 'all' || (ui.show === 'done') === doneOn(h.id, ui.day))
     .sort((a, b) => doneOn(a.id, ui.day) - doneOn(b.id, ui.day));
   const dayLabel = ui.day === today() ? `Aujourd'hui` : new Date(ui.day + 'T12:00').toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' });
-  const SHOW = { all: `Tout`, todo: `À faire`, done: `Fait` };
+  const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
   return `<div id="habits-blk">
     <div class="blk-head">
-      <h2 class="h2">${esc(dayLabel)} <small>${doneN} / ${inDom.length}</small></h2>
+      <h2 class="h2">${esc(dayLabel)}</h2>
       <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.filter !== 'all' || ui.show !== 'all'}">${FILTER}</button>
     </div>
     ${ui.filter !== 'all' || ui.show !== 'all' ? `<div class="active-filters">
@@ -822,7 +822,7 @@ function viewTracker() {
             <b aria-live="polite">${fmtDur(lg.h)}</b>
             <button data-act="row-dur" data-v="${h.id}|1" aria-label="Plus de temps pour ${esc(h.name)}">+</button></div>` : ``}
         </div>`;
-      }).join('') : `<div class="empty-art">${inDom.length && ui.show === 'todo' ? miniChick({ mood: 'happy', acc: ['confetti'] }) : miniChick({ mood: 'wide', acc: ['boite'] })}<p class="empty">${inDom.length ? (ui.show === 'todo' ? `Tout est fait pour ce jour.` : `Rien de fait pour l'instant.`) : `Aucune habitude ici.`}</p></div>`}
+      }).join('') : `<div class="empty-art">${inDom.length && ui.show === 'todo' ? miniChick({ mood: 'happy', acc: ['confetti'] }) : miniChick({ mood: 'wide', acc: ['boite'] })}<p class="empty">${inDom.length ? (ui.show === 'todo' ? `Tout est noté pour ce jour.` : `Rien de noté pour l'instant.`) : `Aucune habitude ici.`}</p></div>`}
     </div>
     <button class="add" data-act="add">+ Ajouter une habitude</button>
 </div>
@@ -846,7 +846,7 @@ function renderSheet() {
   // Filtres : un seul bouton rond sur le tableau de bord, tout se règle ici
   if (ui.sheet === 'filters') {
     const doms = ORDER.filter(id => S.habits.some(h => h.domain === id));
-    const SHOW = { all: `Tout`, todo: `À faire`, done: `Fait` };
+    const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
     return show(`
       <div class="grab"></div>
       <h2 class="h2" style="margin-bottom:6px">Filtrer</h2>
@@ -954,14 +954,14 @@ function closeSheet() {
 let toastT;
 /* =====================================================
    L'île Metrön : une pilule en haut de l'écran, comme la Dynamic Island.
-   Repliée : le poussin et la prochaine habitude. Touchée : elle s'ouvre (prochaine habitude + « C'est fait »).
+   Repliée : ce que tu as noté aujourd'hui. Touchée : elle s'ouvre pour noter une activité, sans ordre ni « reste à faire ».
    Quand on coche : elle s'élargit un instant pour fêter. Pas sur iPhone, qui a déjà la sienne.
    ===================================================== */
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 if (window.self !== window.top) document.body.classList.add('in-tour');      // ouverte dans la tour : sa barre suffit pour naviguer
 let islandTimer = 0, islandMsg = null;
 function islandFlash(h) {
-  const live = $('#island-live'); if (live) live.textContent = `C’est fait : ${h.name}`;
+  const live = $('#island-live'); if (live) live.textContent = `Noté : ${h.name}`;
   islandMsg = h; ui.islandOpen = false; clearTimeout(islandTimer);
   islandTimer = setTimeout(() => { islandMsg = null; renderIsland(); }, 2200);
 }
@@ -980,15 +980,16 @@ function renderIsland() {
   let mode, html;
   if (islandMsg) {
     mode = 'flash';
-    html = `${face}<span class="isl-txt"><b>C’est fait</b><small>${esc(islandMsg.name)}</small></span><span class="isl-ok" aria-hidden="true">✓</span>`;
+    html = `${face}<span class="isl-txt"><b>Noté</b><small>${esc(islandMsg.name)}</small></span><span class="isl-ok" aria-hidden="true">✓</span>`;
   } else if (ui.islandOpen) {
     mode = 'open';
-    html = `<button class="isl-hit" data-act="island" aria-label="Replier"></button>${face}<span class="isl-txt"><small>${nxt ? 'À faire' : 'Aujourd’hui'}</small><b>${nxt ? esc(nxt.name) : 'Tout est fait.'}</b>${nxt ? `<small>${fmtDur(nxt.h)} · ${esc(dname(nxt.domain))}</small>` : `<small>Profite de ta journée.</small>`}</span>
-      ${nxt ? `<button class="isl-btn" data-act="toggle" data-v="${nxt.id}">C’est fait</button>` : ``}
+    html = `<button class="isl-hit" data-act="island" aria-label="Replier"></button>${face}<span class="isl-txt"><small>${nxt ? 'Pas encore noté' : 'Aujourd’hui'}</small><b>${nxt ? esc(nxt.name) : 'Tout est noté.'}</b>${nxt ? `<small>${fmtDur(nxt.h)} · ${esc(dname(nxt.domain))}</small>` : `<small>Profite de ta journée.</small>`}</span>
+      ${nxt ? `<button class="isl-btn" data-act="toggle" data-v="${nxt.id}">Noter</button>` : ``}
       ${left.length > 1 ? `<span class="isl-dots" role="tablist" aria-label="Choisir une habitude">${left.map((h, i) => `<button role="tab" data-act="island-pick" data-v="${i}" aria-selected="${i === ui.islandIdx}" aria-label="${esc(h.name)}"></button>`).join('')}</span>` : ``}`;
   } else {
     mode = 'mini';
-    html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${nxt ? esc(nxt.name) : 'Tout est fait'}</b></span>${ring}`;
+    const nt = S.logs.filter(l => l.day === today()).length;
+    html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${nt ? `${nt} activité${plural(nt)} notée${plural(nt)}` : `Qu’as-tu fait aujourd’hui ?`}</b></span>`;
   }
   el.dataset.mode = mode; el.innerHTML = html;
   // Texte trop long dans l'île repliée : il défile doucement au lieu d'être coupé
@@ -1452,7 +1453,7 @@ function runQuick() {
   if (q === 'check') {
     const h = nextHabit();
     if (h) { S.logs.push({ habit: h.id, day: today(), h: h.h, domain: h.domain }); save(); toast(`✓ ${h.name}`, 2600); }
-    else toast(`Tout est déjà fait pour aujourd'hui.`);
+    else toast(`Tout est déjà noté pour aujourd'hui.`);
   }
   if (q === 'balance') ui.slideName = 'Équilibre';
 }

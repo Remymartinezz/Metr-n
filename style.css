@@ -1044,3 +1044,8 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 /* Ligne simple : nom + durée, ▶ et › à droite */
 .habit .n small { margin-top: 4px; }
 .hrow .pen.more { font-size: 26px; line-height: 1; color: var(--muted); }
+/* Jours : un point par domaine, en couleur si noté ce jour-là */
+.days .ddots { display: grid; grid-template-columns: repeat(3, 7px); gap: 3px; justify-content: center; margin-top: 5px; min-height: 7px; }
+.days .ddots .ddot { width: 7px; height: 7px; margin: 0; background: var(--line); }
+.days button[aria-pressed="true"] .ddots .ddot:not([style]) { background: color-mix(in srgb, var(--bg) 30%, transparent); }
+.days .ddots.off { opacity: .35; }

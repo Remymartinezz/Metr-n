@@ -838,8 +838,11 @@ function viewTracker() {
 
     <div class="days" role="group" aria-label="Choisir un jour">
       ${lastDays().map(d => {
-        const dt = new Date(d + 'T12:00'), has = S.logs.some(l => l.day === d), before = d < dayKey(S.start);
-        return `<button data-act="day" data-v="${d}" aria-pressed="${ui.day === d}"><small>${dt.toLocaleDateString('fr-CH', { weekday: 'narrow' })}</small><b>${dt.getDate()}</b><span class="dc${before ? ' off' : ''}" aria-hidden="true">${miniChick({ mood: has ? 'happy' : 'closed' })}</span></button>`;
+        // Un point par domaine : en couleur si quelque chose y a été noté ce jour-là
+        const dt = new Date(d + 'T12:00'), before = d < dayKey(S.start);
+        const got = doms.filter(id => S.logs.some(l => l.day === d && l.domain === id));
+        const label = `${dt.toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric' })} : ${got.length ? got.map(dname).join(', ') : `rien de noté`}`;
+        return `<button data-act="day" data-v="${d}" aria-pressed="${ui.day === d}" aria-label="${esc(label)}"><small>${dt.toLocaleDateString('fr-CH', { weekday: 'narrow' })}</small><b>${dt.getDate()}</b><span class="ddots${before ? ' off' : ''}" aria-hidden="true">${doms.map(id => `<i class="ddot sh-${id}"${got.includes(id) ? ` style="background:var(--dom-${id})"` : ``}></i>`).join('')}</span></button>`;
       }).join('')}
     </div>
 

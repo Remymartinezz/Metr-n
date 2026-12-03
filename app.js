@@ -95,6 +95,10 @@ const today = () => dayKey(Date.now());
 const dname = id => S.labels[id] || CAT[id].name;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = h => (Math.round(h * 100) / 100).toString().replace('.', ',');
+// Chrono : affichage mm:ss ou h:mm:ss
+const fmtClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const CHRONO_PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`;
+const CHRONO_STOP = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>`;
 const fmtDur = h => h < 1 ? `${Math.round(h * 60)} min` : (h % 1 === 0 ? `${h} h` : `${Math.floor(h)} h ${Math.round((h % 1) * 60)}`);
 
 let S = load();                         // données persistées
@@ -811,13 +815,17 @@ function viewTracker() {
       ${list.length ? list.map(h => {
         const done = doneOn(h.id, ui.day), wk = weekCount(h.id);
         const lg = done ? S.logs.find(l => l.habit === h.id && l.day === ui.day) : null;
-        return `<div class="hrow${lg ? ' has-dur' : ''}">
+        const canTime = ui.day === today(), running = S.timer && S.timer.habit === h.id;
+        return `<div class="hrow${lg ? ' has-dur' : ''}${canTime ? ' can-time' : ''}">
           <button class="habit ${ui.pop === h.id ? 'pop' : ''}" style="--dc:var(--dom-${h.domain})" data-act="toggle" data-v="${h.id}" aria-pressed="${done}">
             <span class="tick" aria-hidden="true">${miniChick({ mood: done ? 'wink' : 'open', pal: done ? h.domain : 'original' })}</span>
             <span class="n"><b>${esc(h.name)}</b><small><i class="ddot sh-${h.domain}" style="background:var(--dom-${h.domain})" aria-hidden="true"></i>${fmtDur(h.h)}<span class="dn">${esc(dname(h.domain))}</span><span class="wk">${wk} cette sem.</span></small></span>
           </button>
+          ${canTime ? `<button class="chrono-btn${running ? ' on' : ''}" data-act="${running ? 'chrono-stop' : 'chrono-start'}" data-v="${h.id}" aria-label="${running ? 'Arrêter le chrono' : 'Lancer le chrono'} pour ${esc(h.name)}">${running ? CHRONO_STOP : CHRONO_PLAY}</button>` : ``}
           <button class="pen" data-act="edit" data-v="${h.id}" aria-label="Modifier ${esc(h.name)}">${PEN}</button>
-          ${lg ? `<div class="hdur"><span>Temps passé <small>(facultatif)</small></span>
+          ${running ? `<div class="hdur hrun"><span>Chrono en cours</span><b class="chrono-t" aria-live="off">${fmtClock(Date.now() - S.timer.t0)}</b>
+            <button class="stop" data-act="chrono-stop" data-v="${h.id}">Arrêter</button></div>` : ``}
+          ${lg && !running ? `<div class="hdur"><span>Temps passé <small>(facultatif)</small></span>
             <button data-act="row-dur" data-v="${h.id}|-1" aria-label="Moins de temps pour ${esc(h.name)}">−</button>
             <b aria-live="polite">${fmtDur(lg.h)}</b>
             <button data-act="row-dur" data-v="${h.id}|1" aria-label="Plus de temps pour ${esc(h.name)}">+</button></div>` : ``}
@@ -989,7 +997,9 @@ function renderIsland() {
   } else {
     mode = 'mini';
     const nt = S.logs.filter(l => l.day === today()).length;
-    html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${nt ? `${nt} activité${plural(nt)} notée${plural(nt)}` : `Qu’as-tu fait aujourd’hui ?`}</b></span>`;
+    const th = S.timer && S.habits.find(x => x.id === S.timer.habit);
+    if (th) html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${esc(th.name)} · <span class="chrono-t">${fmtClock(Date.now() - S.timer.t0)}</span></b></span>`;
+    else html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${nt ? `${nt} activité${plural(nt)} notée${plural(nt)}` : `Qu’as-tu fait aujourd’hui ?`}</b></span>`;
   }
   el.dataset.mode = mode; el.innerHTML = html;
   // Texte trop long dans l'île repliée : il défile doucement au lieu d'être coupé
@@ -1112,6 +1122,13 @@ document.addEventListener('click', e => {
       break;
     }
 
+
+    // Chrono start / stop : le temps mesuré remplace le temps noté du jour
+    case 'chrono-start': {
+      if (S.timer && S.timer.habit !== v) stopChrono();
+      S.timer = { habit: v, t0: Date.now() }; save(); ui.noAnim = true; render(); break;
+    }
+    case 'chrono-stop': stopChrono(); break;
 
     // Accessibilité
     case 'night-off': ui.nightOff = true; ui.noAnim = true; render(); break;
@@ -1442,6 +1459,25 @@ setInterval(() => {
     else toast(r.text, 4000);
   });
 }, 30000);
+
+// Chrono : arrêter = noter le temps mesuré pour ce jour (au moins 1 min)
+function stopChrono() {
+  const t = S.timer; if (!t) return;
+  S.timer = null;
+  const h = S.habits.find(x => x.id === t.habit);
+  if (!h) { save(); ui.noAnim = true; render(); return; }
+  const hrs = Math.max(1, Math.round((Date.now() - t.t0) / 60000)) / 60, d = dayKey(t.t0);
+  const lg = S.logs.find(l => l.habit === h.id && l.day === d);
+  if (lg) lg.h = hrs; else S.logs.push({ habit: h.id, day: d, h: hrs, domain: h.domain });
+  save(); ui.noAnim = true; render();
+  toast(`${h.name} : ${fmtDur(hrs)} enregistrées.`, 3000);
+}
+// Chaque seconde : le temps défile sur la ligne et dans l'île
+setInterval(() => {
+  if (!S.timer) return;
+  const s = fmtClock(Date.now() - S.timer.t0);
+  document.querySelectorAll('.chrono-t').forEach(el => el.textContent = s);
+}, 1000);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !PREVIEW) navigator.serviceWorker.register('sw.js').catch(() => {});
 

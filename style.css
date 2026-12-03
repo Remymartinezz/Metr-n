@@ -975,6 +975,15 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 .hrow .hdur button { width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 20px; line-height: 1; display: grid; place-items: center; }
 .hrow .hdur button:active { transform: scale(.94); }
 
+/* Chrono start / stop, à gauche du crayon */
+.hrow.can-time .habit { padding-right: 108px; }
+.hrow .chrono-btn { position: absolute; top: 12px; right: 56px; width: 40px; height: 40px; z-index: 2; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); display: grid; place-items: center; transition: transform 200ms var(--ease); }
+.hrow .chrono-btn svg { width: 16px; height: 16px; fill: currentColor; }
+.hrow .chrono-btn.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.hrow .chrono-btn:active { transform: scale(.92); }
+.hrow .hrun b { font-variant-numeric: tabular-nums; }
+.hrow .hrun .stop { width: auto; padding: 0 16px; border-radius: 22px; font-size: 15px; font-weight: 600; }
+
 /* Barre du bas : trois entrées, l'app n'est plus une seule longue page */
 .tabbar { position: relative; z-index: 5; }
 .tabbar button { min-height: 52px; }

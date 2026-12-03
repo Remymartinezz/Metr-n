@@ -966,3 +966,22 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 .sl svg text.c-tag { opacity: 1; }
 .sl #radar .rhit text { opacity: 1; }
 .sl #radar .rhit text { fill: currentColor; }        /* noms des domaines : l'encre de la carte, pas le gris */
+
+/* Temps passé : sous une habitude cochée, facultatif (−/+ par quart d'heure, demi-heure dès 2 h) */
+.hrow .hdur { display: flex; align-items: center; gap: 6px; padding: 8px 4px 0 18px; font-size: 14px; color: var(--muted); }
+.hrow .hdur > span { flex: 1; }
+.hrow .hdur small { opacity: .8; }
+.hrow .hdur b { min-width: 64px; text-align: center; color: var(--ink); font-size: 15px; }
+.hrow .hdur button { width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 20px; line-height: 1; display: grid; place-items: center; }
+.hrow .hdur button:active { transform: scale(.94); }
+
+/* Barre du bas : trois entrées, l'app n'est plus une seule longue page */
+.tabbar { position: relative; z-index: 5; }
+.tabbar button { min-height: 52px; }
+.tabbar button span { line-height: 1.2; }
+.period-soon { cursor: default; opacity: .75; }
+.tracker-inline #habits-blk .blk-head { margin-top: 0; }
+.ob .neuro-note { margin: 4px 0 10px; font-size: 14px; opacity: var(--obop, .8); }
+.ob .grp small { font-weight: 500; opacity: .8; }
+
+.cta-obs .cta-title, .cta-obs .cta-sub { max-width: 64%; }

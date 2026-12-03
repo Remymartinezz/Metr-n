@@ -56,7 +56,7 @@ const DAY = 864e5;
 const EASE = t => 1 - Math.pow(1 - t, 4);
 
 
-function emptyDraft() { return { status: null, domains: [], habits: [], touched: [], rhythm: 'normal' }; }
+function emptyDraft() { return { status: null, domains: [], habits: [], touched: [], rhythm: 'normal', neuro: [] }; }
 
 // On arrive directement sur un tableau de bord déjà rempli : une habitude par domaine.
 function starter() {
@@ -165,7 +165,7 @@ function measure(at = Date.now(), n = ui.period) {
   return doms.map(id => {
     const planned = S.habits.filter(h => h.domain === id).reduce((a, h) => a + h.h * h.w, 0) * (k[id] || 1) * (n / 7) * factor;
     const v = S.logs.filter(l => l.domain === id && inWindow(l.day, n, at)).reduce((a, l) => a + l.h, 0);
-    const t = { min: planned * .8, max: planned * 1.2 };
+    const t = neuroWide() ? { min: planned * .7, max: planned * 1.3 } : { min: planned * .8, max: planned * 1.2 };
     let s;
     if (v < t.min) s = v < t.min * .6 ? 'low2' : 'low';
     else s = v > t.max ? 'high' : 'in';
@@ -229,7 +229,7 @@ function render() {
   applyFocusTheme(phone);
   document.body.classList.toggle('onboarding', !!ui.onboarding);
   renderIsland();
-  $('#tabbar').hidden = true;                      // une seule page : le tableau de bord
+  renderTabbar();
   if (ui.onboarding) {
     const bg = ui.generating ? GEN_COLOR : OB_COLORS[ui.step];
     phone.classList.add('ob-mode');
@@ -253,8 +253,29 @@ function render() {
   if (ui.sheet === 'tracker') renderSheet();
 }
 
+/* ---------- Barre du bas : Aujourd'hui · Équilibre · Réglages ---------- */
+const TAB_ICONS = {
+  today: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>`,
+  balance: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
+};
+function renderTabbar() {
+  const bar = $('#tabbar');
+  bar.hidden = !!ui.onboarding || isNight();
+  if (bar.hidden) return;
+  const tab = ui.tab || 'today';
+  bar.setAttribute('aria-label', 'Navigation');
+  bar.innerHTML = [['today', `Aujourd'hui`, 'tab'], ['balance', `Équilibre`, 'tab'], ['settings', `Réglages`, 'open-settings']].map(([id, n, act]) =>
+    `<button data-act="${act}" data-v="${id}"${act === 'tab' ? ` aria-current="${tab === id}"` : ``}>${TAB_ICONS[id]}<span>${n}</span></button>`).join('');
+}
+// Assez de recul pour la vue sur 30 jours ?
+const fullMonth = () => daysActive() >= 30;
+
 /* ---------- Onboarding : trois pages plein écran ---------- */
 
+// Question facultative : élargit la mesure (repères moins serrés). « non » exclut les autres.
+const NEURO = [['tdah', `TDAH`], ['tsa', `TSA`], ['dys', `Dys`], ['autre', `Autre`], ['non', `Je préfère ne pas répondre`]];
+const neuroWide = () => (S.profile?.neuro || []).some(x => x !== 'non');
 const STEPS = 6;                                   // 0 bienvenue · 1 explication · 2 statut · 3 domaines · 4 rythme · 5 habitudes
 const OB_KEYS = ['1', '2', '3', '4', 'r', '5'];     // la page de chaque étape dans les couleurs (--ob-1 … --ob-r … --ob-5)
 const OB_COLORS = OB_KEYS.map(k => `var(--ob-${k})`);
@@ -320,7 +341,10 @@ function viewOnboarding() {
     {
       q: `Et en ce moment ?`, sub: `Examens, rush ou semaine tranquille : ça règle ta mesure. Tu pourras le changer.`,
       body: `<div class="big">${RHYTHMS.map(([id, n, s]) =>
-        `<button class="pill chk with-pm" data-act="pick-rhythm" data-v="${id}" aria-pressed="${d.rhythm === id}"><b>${n}</b><small>${s}</small>${pillChick({ acc: RHYTHM_LOOK[id].acc === 'none' ? [] : [RHYTHM_LOOK[id].acc], mood: RHYTHM_LOOK[id].mood }, RHYTHM_LOOK[id].dur)}</button>`).join('')}</div>`,
+        `<button class="pill chk with-pm" data-act="pick-rhythm" data-v="${id}" aria-pressed="${d.rhythm === id}"><b>${n}</b><small>${s}</small>${pillChick({ acc: RHYTHM_LOOK[id].acc === 'none' ? [] : [RHYTHM_LOOK[id].acc], mood: RHYTHM_LOOK[id].mood }, RHYTHM_LOOK[id].dur)}</button>`).join('')}</div>
+        <p class="grp">Ton fonctionnement <small>(facultatif)</small></p>
+        <p class="neuro-note">Si tu as un TDAH, un TSA ou un trouble dys, ta mesure sera plus large. Ta réponse reste sur ton téléphone.</p>
+        <div class="wrap">${NEURO.map(([id, n]) => `<button class="pill sm chk" data-act="pick-neuro" data-v="${id}" aria-pressed="${(d.neuro || []).includes(id)}">${n}</button>`).join('')}</div>`,
       ok: !!d.rhythm,
     },
     {
@@ -375,7 +399,7 @@ function finishOnboarding() {
   const d = ui.draft;
   const { habits, added } = generate(d);
   S = {
-    profile: { status: d.status, domains: d.domains },
+    profile: { status: d.status, domains: d.domains, neuro: d.neuro || [] },
     habits, logs: [], rhythm: d.rhythm || 'normal', start: Date.now(),
     labels: d.status === 'actif' ? { etudes: WORK.label } : {},
   };
@@ -612,22 +636,39 @@ function viewDomainCta(m) {
   </div>`;
 }
 
-function slidesList(m) {
+// Page « Aujourd'hui » : peu de cartes. Les premiers jours, seulement l'essentiel.
+function todaySlides(m) {
   const s = [];
   if (ui.filter !== 'all' && m.some(z => z.id === ui.filter)) s.push([dname(ui.filter), viewDomainCta(m)]);   // sur un domaine : sa carte d'abord
   if (isWeekCard()) s.push(['Ta semaine', viewWeekCta()]);                     // dimanche soir : le bilan de la semaine
   s.push(['Aujourd\'hui', viewTodayCta()]);
   if (S.profile.starter && !S.profile.dismissed) s.push(['Pour toi', viewStartCta()]);
-  if (S.habits.length) s.push(['À regarder', viewFocusCta(m)]);
-  if (m.length >= 3) s.push(['Équilibre', viewBalanceCard(m)]);
-  if (S.habits.length) s.push(['Évolution', viewCurve()], ['Régularité', viewRegularity()], ['Répartition', viewShare()]);
+  if (S.habits.length && daysActive() >= 4) s.push(['À regarder', viewFocusCta(m)]);
   return s;
+}
+// Page « Équilibre » : les graphiques. Avant 7 jours, une seule carte qui explique ce qui arrive.
+function balanceSlides(m) {
+  if (!S.habits.length) return [];
+  if (daysActive() < 7) return [['Premiers jours', viewObsCard()]];
+  const s = [];
+  if (m.length >= 3) s.push(['Équilibre', viewBalanceCard(m)]);
+  s.push(['Évolution', viewCurve()], ['Régularité', viewRegularity()], ['Répartition', viewShare()]);
+  return s;
+}
+function viewObsCard() {
+  const d = Math.max(1, daysActive()), left = 7 - d;
+  return `<div class="card slide-card cta-card cta-focus cta-obs sl" ${slStyle('focus')}>
+    <p class="cta-eyebrow">Jour ${d} sur 7</p>
+    <h3 class="cta-title">On observe tes premiers jours</h3>
+    <p class="cta-sub">Coche ce que tu fais, sans te juger. Tes graphiques arrivent dans ${left} jour${plural(left)}.</p>
+    <div class="cta-char obs">${chick({ acc: ['loupe'], look: [0, 0], deco: true })}</div></div>`;
 }
 
 /* ---------- Tableau de bord ---------- */
 
 function viewDashboard() {
   if (isNight()) return viewNight();
+  if (!fullMonth()) { ui.period = 7; ui.periodOpen = false; }   // pas encore un mois : la vue 30 jours n'aurait pas de sens
   const m = measure();
   const [title, line] = headline(m);
   const hour = new Date().getHours();
@@ -646,7 +687,8 @@ function viewDashboard() {
   const hiddenN = ui.filter === 'all' && practiced.length && practiced.length < m.length ? m.length - practiced.length : 0;
   const rows = ui.filter !== 'all' ? m.filter(x => x.id === ui.filter) : hiddenN && !ui.allDoms ? practiced : m;
   const banner = S.profile.starter && !S.profile.dismissed;
-  const slides = slidesList(m);
+  const tab = ui.tab || 'today';
+  const slides = tab === 'balance' ? balanceSlides(m) : todaySlides(m);
   if (ui.slideName) { const k = slides.findIndex(s => s[0] === ui.slideName); if (k >= 0) ui.slide = k; ui.slideName = null; }
   ui.slide = Math.min(ui.slide || 0, Math.max(0, slides.length - 1));
   const SHOW = { all: `Tout`, todo: `À faire`, done: `Fait` };
@@ -655,37 +697,29 @@ function viewDashboard() {
   <div class="hero">
     <div class="topbar">
       <div class="brand"><span class="me-tile" aria-hidden="true">${chick({ ...buddyOpts(S.profile.status, S.rhythm), look: [0, 0], deco: true })}</span><span class="wordmark">${WORD}</span></div>
-      <button class="icon-btn set" data-act="open-settings" aria-label="Réglages">${GEAR}</button>
     </div>
     <header class="head">
       <div class="head-line">
         <p class="eyebrow">${esc(date)}</p>
-        <div class="period">
-          <button class="period-btn" data-act="period-toggle" aria-expanded="${ui.periodOpen}">${ui.period} derniers jours <span class="caret">⌄</span></button>
+        ${tab === 'balance' && S.habits.length && daysActive() >= 7 ? `<div class="period">${fullMonth()
+          ? `<button class="period-btn" data-act="period-toggle" aria-expanded="${ui.periodOpen}">${ui.period} derniers jours <span class="caret">⌄</span></button>
           ${ui.periodOpen ? `<div class="period-menu" role="menu">${[7, 30].map(n =>
-            `<button role="menuitemradio" data-act="period" data-v="${n}" aria-checked="${ui.period === n}">${n} derniers jours</button>`).join('')}</div>` : ``}
-        </div>
+            `<button role="menuitemradio" data-act="period" data-v="${n}" aria-checked="${ui.period === n}">${n} derniers jours</button>`).join('')}</div>` : ``}`
+          : `<span class="period-btn period-soon">7 derniers jours</span>`}</div>` : ``}
       </div>
-      <h1 class="h1">${hello}</h1>
+      <h1 class="h1">${tab === 'balance' ? `Ton équilibre` : hello}</h1>
     </header>
 
     ${slides.length ? `<div class="carousel" id="carousel" aria-label="Pour toi, fais glisser">${slides.map(([n, html]) =>
       `<div class="slide" role="group" aria-label="${n}">${html}</div>`).join('')}</div>
-    <div class="sdots" role="tablist" aria-label="Choisir une carte">${slides.map(([n], i) =>
-      `<button role="tab" data-act="slide" data-v="${i}" aria-label="${n}" aria-selected="${ui.slide === i}"></button>`).join('')}</div>` : ``}
+    ${slides.length > 1 ? `<div class="sdots" role="tablist" aria-label="Choisir une carte">${slides.map(([n], i) =>
+      `<button role="tab" data-act="slide" data-v="${i}" aria-label="${n}" aria-selected="${ui.slide === i}"></button>`).join('')}</div>` : ``}` : ``}
   </div>
 
-  <section class="blk tracker-entry">
-    <button class="tracker-open" data-act="goto">
-      <span class="to-face" aria-hidden="true">${miniChick({ mood: inDom.length && doneN === inDom.length ? 'happy' : 'open', acc: inDom.length && doneN === inDom.length ? ['confetti'] : [] })}</span>
-      <span class="to-txt"><small>Mon tracker</small><b>${!inDom.length ? `Ajoute ta première habitude` : doneN === inDom.length ? `Tout est fait aujourd'hui` : `${inDom.length - doneN} habitude${plural(inDom.length - doneN)} à cocher aujourd'hui`}</b></span>
-      <span class="to-go">Voir mon tracker ›</span>
-    </button>
-  </section>
-
+  ${tab === 'today' ? `<section class="blk tracker-inline">${viewTracker()}</section>` : `
   <section class="blk">
     <h2 class="h2">Détail par domaine${ui.filter === 'all' ? `` : ` <small>${esc(dname(ui.filter))}</small>`}</h2>
-    <p class="note">La zone jaune est ta mesure : tu y es bien. Elle vient de tes habitudes (durée × fréquence), de 80 % à 120 %, et se déplace avec ton rythme « ${esc((RHYTHMS.find(r => r[0] === S.rhythm) || [])[1] || 'Normal')} ».${daysActive() < ui.period ? ` Pendant tes premiers jours, elle s'ajuste.` : ``}</p>
+    <p class="note">La zone jaune est ta mesure : tu y es bien. Elle vient de tes habitudes (durée × fréquence), ${neuroWide() ? `de 70 % à 130 %` : `de 80 % à 120 %`}, et se déplace avec ton rythme « ${esc((RHYTHMS.find(r => r[0] === S.rhythm) || [])[1] || 'Normal')} ».${daysActive() < ui.period ? ` Pendant tes premiers jours, elle s'ajuste.` : ``}</p>
     <ul class="rows">
       ${rows.map(x => `<li>
         <div class="row-head"><span class="row-name"><i class="ddot sh-${x.id}" style="background:var(--dom-${x.id})" aria-hidden="true"></i><b>${esc(x.name)}</b></span><span class="row-state" data-s="${x.s}">${WORDS[x.s]}</span></div>
@@ -694,7 +728,7 @@ function viewDashboard() {
       </li>`).join('')}
     </ul>
     ${hiddenN ? `<button class="row-act more-doms" data-act="all-doms">${ui.allDoms ? `Masquer les domaines non pratiqués` : `Voir les ${hiddenN} autre${plural(hiddenN)} domaine${plural(hiddenN)}`} ›</button>` : ``}
-  </section>`;
+  </section>`}`;
 }
 // Un mini-poussin par domaine, avec son accessoire, au-dessus du nom (en dessous pour les domaines du bas)
 function radarMini(id, lx, ly) {
@@ -780,12 +814,17 @@ function viewTracker() {
     <div class="habits">
       ${list.length ? list.map(h => {
         const done = doneOn(h.id, ui.day), wk = weekCount(h.id);
-        return `<div class="hrow">
+        const lg = done ? S.logs.find(l => l.habit === h.id && l.day === ui.day) : null;
+        return `<div class="hrow${lg ? ' has-dur' : ''}">
           <button class="habit ${ui.pop === h.id ? 'pop' : ''}" style="--dc:var(--dom-${h.domain})" data-act="toggle" data-v="${h.id}" aria-pressed="${done}">
             <span class="tick" aria-hidden="true">${miniChick({ mood: done ? 'wink' : 'open', pal: done ? h.domain : 'original' })}</span>
             <span class="n"><b>${esc(h.name)}</b><small><i class="ddot sh-${h.domain}" style="background:var(--dom-${h.domain})" aria-hidden="true"></i>${fmtDur(h.h)}<span class="dn">${esc(dname(h.domain))}</span><span class="wk">${wk} cette sem.</span></small></span>
           </button>
           <button class="pen" data-act="edit" data-v="${h.id}" aria-label="Modifier ${esc(h.name)}">${PEN}</button>
+          ${lg ? `<div class="hdur"><span>Temps passé <small>(facultatif)</small></span>
+            <button data-act="row-dur" data-v="${h.id}|-1" aria-label="Moins de temps pour ${esc(h.name)}">−</button>
+            <b aria-live="polite">${fmtDur(lg.h)}</b>
+            <button data-act="row-dur" data-v="${h.id}|1" aria-label="Plus de temps pour ${esc(h.name)}">+</button></div>` : ``}
         </div>`;
       }).join('') : `<div class="empty-art">${inDom.length && ui.show === 'todo' ? miniChick({ mood: 'happy', acc: ['confetti'] }) : miniChick({ mood: 'wide', acc: ['boite'] })}<p class="empty">${inDom.length ? (ui.show === 'todo' ? `Tout est fait pour ce jour.` : `Rien de fait pour l'instant.`) : `Aucune habitude ici.`}</p></div>`}
     </div>
@@ -982,6 +1021,9 @@ document.addEventListener('click', e => {
     case 'skip-ob': ui.onboarding = false; save(); redraw(); break;
     case 'pick-status': ui.draft.status = v; keepScroll(); break;
     case 'pick-rhythm': ui.draft.rhythm = v; keepScroll(); break;
+    case 'pick-neuro': { const n = ui.draft.neuro || [];
+      ui.draft.neuro = n.includes(v) ? n.filter(x => x !== v) : v === 'non' ? ['non'] : [...n.filter(x => x !== 'non'), v];
+      keepScroll(); break; }
     case 'pick-domain': case 'pick-habit': {
       const a = act === 'pick-domain' ? ui.draft.domains : ui.draft.habits, i = a.indexOf(v);
       i < 0 ? a.push(v) : a.splice(i, 1);
@@ -1007,9 +1049,14 @@ document.addEventListener('click', e => {
     case 'all-doms': ui.allDoms = !ui.allDoms; redraw(); break;
     case 'show': ui.show = v; redraw(); if (ui.sheet === 'filters') renderSheet(); break;
     case 'open-filters': openSheet('filters'); break;
-    case 'goto': openSheet('tracker'); break;
-    case 'focus': ui.filter = v; ui.show = 'all'; redraw(); openSheet('tracker'); break;
-    case 'slide-name': { const c = $('#carousel'); const k = [...document.querySelectorAll('.sdots button')].findIndex(b => b.getAttribute('aria-label') === v); if (c && k >= 0) { ui.slide = k; goSlide(c, k); document.querySelectorAll('.sdots button').forEach((b, i) => b.setAttribute('aria-selected', i === k)); } break; }
+    case 'tab': ui.tab = v; ui.slide = 0; ui.periodOpen = false; ui.animCurve = true; render(); $('#screen').scrollTop = 0; break;
+    // La liste des habitudes vit sur la page « Aujourd'hui »
+    case 'goto': case 'focus': {
+      if (act === 'focus') { ui.filter = v; ui.show = 'all'; }
+      ui.tab = 'today'; ui.slide = 0; redraw();
+      $('#habits-blk')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); break;
+    }
+    case 'slide-name': if ((ui.tab || 'today') !== 'balance') { ui.tab = 'balance'; ui.slideName = v; ui.animCurve = true; render(); $('#screen').scrollTop = 0; break; } { const c = $('#carousel'); const k = [...document.querySelectorAll('.sdots button')].findIndex(b => b.getAttribute('aria-label') === v); if (c && k >= 0) { ui.slide = k; goSlide(c, k); document.querySelectorAll('.sdots button').forEach((b, i) => b.setAttribute('aria-selected', i === k)); } break; }
     case 'show-cycle': ui.show = { all: 'todo', todo: 'done', done: 'all' }[ui.show]; redraw(); break;
     case 'slide': { const c = $('#carousel'); ui.slide = +v; if (c) goSlide(c, +v); document.querySelectorAll('.sdots button').forEach((b, i) => b.setAttribute('aria-selected', i === +v)); break; }
     case 'day': ui.day = v; redraw(); break;
@@ -1056,6 +1103,13 @@ document.addEventListener('click', e => {
     case 'log-dur': {
       const lg = S.logs.find(l => l.habit === ui.sheet && l.day === ui.day);
       if (lg) { lg.h = Math.min(12, Math.max(.25, lg.h + (+v) * (lg.h >= 2 ? .5 : .25))); save(); renderSheet(); ui.noAnim = true; render(); }
+      break;
+    }
+    // Même réglage, directement sous l'habitude cochée (sans appui long)
+    case 'row-dur': {
+      const [id, step] = v.split('|');
+      const lg = S.logs.find(l => l.habit === id && l.day === ui.day);
+      if (lg) { lg.h = Math.min(12, Math.max(.25, lg.h + (+step) * (lg.h >= 2 ? .5 : .25))); save(); ui.noAnim = true; render(); }
       break;
     }
 

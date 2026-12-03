@@ -985,3 +985,37 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 .ob .grp small { font-weight: 500; opacity: .8; }
 
 .cta-obs .cta-title, .cta-obs .cta-sub { max-width: 64%; }
+
+/* Équilibre : une barre par domaine. Bande jaune = ta mesure, point = toi */
+.bal-card { display: flex; flex-direction: column; gap: 14px; }
+.bal-card .curve-head b { font-size: 22px; letter-spacing: -.02em; line-height: 1.15; }
+.bal-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bal-rows button { width: 100%; display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.bal-name { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; flex-wrap: wrap; }
+.bal-name small { flex-basis: 100%; padding-left: 16px; font-weight: 500; font-size: 12.5px; opacity: var(--sl-o, .8); }
+.bal-track { position: relative; height: 14px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.bal-zone { position: absolute; top: 0; bottom: 0; left: 40%; width: 30%; border-radius: 999px; background: var(--band); }
+.bal-dot { position: absolute; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / .25); transform: translateX(-50%) !important; transition: left 600ms var(--ease); }
+.bal-legend { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; opacity: var(--sl-o, .8); }
+.bal-zone-key { width: 22px; height: 10px; border-radius: 999px; background: var(--band); }
+.bal-dot-key { width: 12px; height: 12px; margin-left: 10px; border-radius: 50%; background: currentColor; }
+@media (prefers-reduced-motion: reduce) { .bal-dot { transition: none; } }
+/* Tout doit tenir dans la carte (hauteur fixe du carrousel) */
+.bal-card { gap: 6px; }
+.bal-card .curve-head { padding-bottom: 0; }
+.bal-rows { gap: 0; margin-top: 4px; }
+.bal-rows button { min-height: 34px; padding: 0; position: relative; }
+.bal-rows button::after { content: ""; position: absolute; inset: -4px 0; }
+.bal-card { padding-bottom: 12px; }
+.bal-rows button { min-height: 32px; }
+
+/* Mes rappels : écrits par la personne */
+.rem-item { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 16px; margin-bottom: 8px; border-radius: 18px; background: var(--surface); }
+.rem-item .rem-t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rem-item .rem-h { font-variant-numeric: tabular-nums; color: var(--muted); }
+.rem-del { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 16px; }
+.rem-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.rem-add #rem-text { flex: 1 1 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.rem-add #rem-time { flex: 1; min-height: 48px; font-size: 16px; }
+.rem-plus { flex: none; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-weight: 700; }
+.grp-other { margin-top: 28px; opacity: .7; }

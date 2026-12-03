@@ -110,10 +110,11 @@ function generate(d) {
   const work = d.status === 'actif';
   const mk = (id, t) => ({ id: uid(), domain: id, name: (work && WORK.names[t.n]) || t.n, h: t.h, w: t.w });
   const habits = [], added = [];
-  ORDER.filter(id => d.domains.includes(id)).forEach(id => {
-    const inc = includedHabits(d), picked = CAT[id].habits.filter((t, i) => inc.includes(`${id}:${i}`));
+  const inc = includedHabits(d);
+  ORDER.forEach(id => {
+    const picked = CAT[id].habits.filter((t, i) => inc.includes(`${id}:${i}`));
     if (picked.length) picked.forEach(t => habits.push(mk(id, t)));
-    else { habits.push(mk(id, CAT[id].habits[0])); added.push(id); }
+    else if (d.domains.includes(id)) { habits.push(mk(id, CAT[id].habits[0])); added.push(id); }
   });
   return { habits, added };
 }
@@ -285,7 +286,7 @@ const GEN_COLOR = 'var(--ob-gen)';
 // Elles s'affichent à mi-chemin entre « non choisi » et « choisi » ; un tap les confirme, un second tap les retire.
 // Dès qu'une habitude du domaine est choisie, la suggestion de ce domaine disparaît : c'est plus clair.
 const sugKeys = d => d.domains.filter(id => !d.habits.some(k => k.startsWith(id + ':'))).map(id => `${id}:0`).filter(k => !d.touched.includes(k));
-const includedHabits = d => [...new Set([...d.habits, ...sugKeys(d)])].filter(k => d.domains.includes(k.split(':')[0]));
+const includedHabits = d => [...new Set([...d.habits, ...sugKeys(d)])];
 
 /* ---------- Le poussin de l'accueil : il évolue avec tes réponses ---------- */
 const STATUS_ACC = { etudiant: 'toque', apprenti: 'chantier', actif: 'lunettes' };
@@ -319,7 +320,7 @@ function viewOnboarding() {
     {
       q: `Comment ça marche ?`, sub: `Trois gestes, et c'est tout.`,
       body: `<ol class="how"><span class="hop" aria-hidden="true">${chick({ mood: 'happy', look: [0, 0], deco: true })}</span>
-        <li><span>1</span><div><b>Tu te racontes en 3 questions</b><small>Ce que tu fais, ce qui compte, tes habitudes actuelles.</small></div></li>
+        <li><span>1</span><div><b>Tu te racontes en 3 questions</b><small>Ce qui compte pour toi, puis ce que tu fais vraiment au quotidien.</small></div></li>
         <li><span>2</span><div><b>Metrön compose ton tracker</b><small>Tes habitudes, rangées par domaine de vie. Tu peux tout modifier.</small></div></li>
         <li><span>3</span><div><b>Tu coches, tu vois ton équilibre</b><small>Pas de score, pas d'échec : seulement si tu es dans ta mesure.</small></div></li>
       </ol>`,
@@ -332,7 +333,7 @@ function viewOnboarding() {
       ok: !!d.status,
     },
     {
-      q: `Qu'est-ce qui est important pour toi ?`, sub: `Choisis au moins 3 domaines. Ils formeront ton équilibre.`,
+      q: `Qu'est-ce qui compte pour toi ?`, sub: `Ce que tu aimes, sur le long terme. Choisis au moins 3 domaines.`,
       body: `<div class="big two">${DOMAIN_PICKS.map(([id, n, s]) =>
         `<button class="pill chk with-pm" data-act="pick-domain" data-v="${id}" aria-pressed="${d.domains.includes(id)}"><b>${n}</b>${pillChick({ acc: [DOM_ACC[id]], pal: id })}</button>`).join('')}</div>`,
       ok: d.domains.length >= 3,
@@ -348,9 +349,9 @@ function viewOnboarding() {
       ok: !!d.rhythm,
     },
     {
-      q: `Quelles sont tes habitudes actuelles ?`, sub: `Touche celles que tu as déjà. Les teintes claires sont des suggestions : touche pour les garder.`,
-      body: ORDER.filter(id => d.domains.includes(id)).map(id => `
-        <p class="grp">${esc(lab(id))}</p>
+      q: `Et au quotidien, tu fais quoi ?`, sub: `Ce que tu fais déjà, même hors de tes priorités. Ce n’est pas une liste d’obligations.`,
+      body: [...ORDER.filter(id => d.domains.includes(id)), ...ORDER.filter(id => !d.domains.includes(id))].map((id, n) => `
+        ${n === d.domains.length ? `<p class="grp grp-other">Autres domaines</p>` : ``}<p class="grp">${esc(lab(id))}</p>
         <div class="wrap">${CAT[id].habits.map((t, k) => {
           const key = `${id}:${k}`, on = d.habits.includes(key), sug = !on && sugKeys(d).includes(key);
           return `<button class="pill sm chk${sug ? ' sug' : ''}" data-act="pick-habit" data-v="${key}" aria-pressed="${on}" ${sug ? 'data-sug="1"' : ''}>${esc((d.status === 'actif' && WORK.names[t.n]) || t.n)}</button>`;
@@ -486,20 +487,15 @@ const plural = n => n >= 2 ? 's' : '';
 
 // Équilibre : où tu en es sur chaque domaine
 function viewBalanceCard(m) {
-  const [title, line] = headline(m);
-  const x = ui.filter !== 'all' ? m.find(z => z.id === ui.filter) : null;
-  // Un domaine touché : ses chiffres s'affichent à la place du résumé
-  const read = x
-    ? `<p class="cap cap-read"><b style="color:var(--dom-${x.id}-focus)">${esc(x.name)}</b> : ${fmt1(x.v)} h sur ${fmt1(x.t.min)} à ${fmt1(x.t.max)} h · ${WORDS[x.s]}</p>`
-    : (title ? `<p class="cap"><b>${esc(title)}</b> ${esc(line)}</p>` : ``);
-  return `<div class="card slide-card radar-card sl" ${slStyle('balance')}>
-    <div class="curve-head"><b>Équilibre</b>${m.length > 0 && m.every(z => z.s === 'in') ? `<span class="bal-pill">Équilibré</span>` : ``}<span class="info">
-      <button type="button" class="info-btn" aria-label="Information" aria-describedby="radar-tip">?</button>
-      <span class="info-tip" id="radar-tip" role="tooltip">L'anneau clair est ta juste mesure. Le but n'est pas de remplir, c'est de rester dedans.</span>
-    </span></div>
-    <svg id="radar" viewBox="-155 -158 310 316" role="img" aria-label="Équilibre entre tes domaines"></svg>
-    ${read}
-    <p class="cap cap-help">Plus la forme touche la zone jaune, plus tu es dans ta mesure. Touche un domaine pour voir ses chiffres.</p></div>`;
+  // Une barre par domaine : la bande jaune = ta mesure, le point = toi. Même échelle que partout (0,4–0,7 = dans la mesure).
+  const inN = m.filter(z => z.s === 'in').length;
+  return `<div class="card slide-card bal-card sl" ${slStyle('balance')}>
+    <div class="curve-head"><b>${inN} sur ${m.length} dans ta mesure</b></div>
+    <p class="bal-legend"><i class="bal-zone-key" aria-hidden="true"></i>ta mesure <i class="bal-dot-key" aria-hidden="true"></i>toi</p>
+    <ul class="bal-rows">${m.map(z => `<li><button data-act="focus" data-v="${z.id}" aria-label="${esc(z.name)} : ${fmt1(z.v)} h, ${WORDS[z.s]}">
+      <span class="bal-name"><i class="ddot sh-${z.id}" style="background:var(--dom-${z.id})" aria-hidden="true"></i>${esc(z.name)}</span>
+      <span class="bal-track" aria-hidden="true"><i class="bal-zone"></i><i class="mark bal-dot" data-id="${z.id}" data-p="${z.p}" style="left:${(prevMark[z.id] ?? 0) * 100}%;background:var(--dom-${z.id}-focus)"></i></span>
+    </button></li>`).join('')}</ul></div>`;
 }
 // Régularité : combien d'habitudes cochées chaque jour
 function viewRegularity() {
@@ -716,7 +712,7 @@ function viewDashboard() {
       `<button role="tab" data-act="slide" data-v="${i}" aria-label="${n}" aria-selected="${ui.slide === i}"></button>`).join('')}</div>` : ``}` : ``}
   </div>
 
-  ${tab === 'today' ? `<section class="blk tracker-inline">${viewTracker()}</section>` : `
+  ${tab === 'today' ? `<section class="blk tracker-inline">${viewTracker()}</section>` : S.habits.length && daysActive() >= 7 ? `` : `
   <section class="blk">
     <h2 class="h2">Détail par domaine${ui.filter === 'all' ? `` : ` <small>${esc(dname(ui.filter))}</small>`}</h2>
     <p class="note">La zone jaune est ta mesure : tu y es bien. Elle vient de tes habitudes (durée × fréquence), ${neuroWide() ? `de 70 % à 130 %` : `de 80 % à 120 %`}, et se déplace avec ton rythme « ${esc((RHYTHMS.find(r => r[0] === S.rhythm) || [])[1] || 'Normal')} ».${daysActive() < ui.period ? ` Pendant tes premiers jours, elle s'ajuste.` : ``}</p>
@@ -876,7 +872,6 @@ function renderSheet() {
   }
 
   if (ui.sheet === 'settings') {
-    const rem = S.reminder || { on: false, time: '19:00' };
     const perm = typeof Notification === 'undefined' ? 'non-supporte' : Notification.permission;
     return show(`
       <div class="grab"></div>
@@ -895,13 +890,16 @@ function renderSheet() {
       <div class="rem a11y-row"><span class="rem-t"><b>Il s’endort à 23 h</b><small>La nuit, l’écran se repose : une phrase et lui qui dort</small></span><button class="switch" role="switch" aria-checked="${S.night !== false}" data-act="night-toggle" aria-label="Mode nuit"><i></i></button></div>
       <button class="erow" data-act="open-breathe"><span><b>Pause de 5 minutes</b><br><small>Il gonfle, il se dégonfle, tu respires. (Appui long sur lui, en haut)</small></span><span class="chev">›</span></button>
 
-      <span class="lbl">Rappel doux</span>
-      <div class="rem">
-        <button class="switch" role="switch" aria-checked="${rem.on}" data-act="rem-toggle" aria-label="Activer le rappel"><i></i></button>
-        <span class="rem-t">« Une petite chose aujourd'hui ? »</span>
-        <input type="time" id="rem-time" value="${rem.time}" aria-label="Heure du rappel">
+      <span class="lbl">Mes rappels</span>
+      <p class="cap" style="margin:0 0 10px;text-align:left;padding:0">Tu écris tes rappels toi-même. Metrön n’en ajoute aucun.</p>
+      ${(S.reminders || []).map(r => `<div class="rem rem-item"><span class="rem-t">${esc(r.text)}</span><span class="rem-h">${r.time}</span>
+        <button class="rem-del" data-act="rem-del" data-v="${r.id}" aria-label="Supprimer le rappel ${esc(r.text)}">✕</button></div>`).join('')}
+      <div class="rem rem-add">
+        <input type="text" id="rem-text" maxlength="60" placeholder="Ex. remplir mon tracker" aria-label="Texte du rappel">
+        <input type="time" id="rem-time" value="19:00" aria-label="Heure du rappel">
+        <button class="rem-plus" data-act="rem-add">Ajouter</button>
       </div>
-      <p class="cap" style="margin-top:8px;text-align:left;padding:0">${perm === 'denied' ? `Les notifications sont bloquées dans ton navigateur : autorise-les pour recevoir le rappel.` : perm === 'non-supporte' ? `Ce navigateur ne gère pas les notifications.` : `Le rappel arrive tant que Metrön est ouverte ou installée sur ton écran d'accueil. Pour un rappel garanti app fermée, il faudra une app native.`}</p>
+      <p class="cap" style="margin-top:8px;text-align:left;padding:0">${perm === 'denied' ? `Les notifications sont bloquées dans ton navigateur : tes rappels s’afficheront seulement dans l’app.` : perm === 'non-supporte' ? `Ce navigateur ne gère pas les notifications : tes rappels s’afficheront dans l’app.` : `Un rappel arrive tant que Metrön est ouverte ou installée sur ton écran d'accueil. App fermée, il faudra une app native.`}</p>
 
       <span class="lbl">Sur ton téléphone</span>
       ${installEvt ? `<button class="erow" data-act="install"><span><b>Installer Metrön</b><br><small>Ajoute l'icône à ton écran d'accueil</small></span><span class="chev">›</span></button>`
@@ -1121,7 +1119,8 @@ document.addEventListener('click', e => {
     case 'a11y-text': S.a11y = { ...a11y(), text: +v }; save(); renderSheet(); ui.noAnim = true; render(); break;
     case 'a11y-toggle': S.a11y = { ...a11y(), [v]: !a11y()[v] }; save(); renderSheet(); ui.noAnim = true; render(); break;
     // Rappel doux
-    case 'rem-toggle': toggleReminder(); break;
+    case 'rem-add': addReminder(); break;
+    case 'rem-del': S.reminders = (S.reminders || []).filter(r => r.id !== v); save(); renderSheet(); break;
 
     // Données : sauvegarde, tableau, import
     case 'export-json': exportJson(); break;
@@ -1416,21 +1415,15 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 window.addEventListener('appinstalled', () => { installEvt = null; });
 
-async function toggleReminder() {
-  S.reminder = S.reminder || { on: false, time: '19:00', last: '' };
-  if (!S.reminder.on) {
-    if (typeof Notification === 'undefined') { toast(`Ce navigateur ne gère pas les notifications.`, 3200); return; }
-    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (p !== 'granted') { toast(`Autorise les notifications pour recevoir le rappel.`, 3200); renderSheet(); return; }
-    S.reminder.on = true; S.reminder.last = ''; toast(`Rappel activé à ${S.reminder.time}.`);
-  } else { S.reminder.on = false; toast(`Rappel désactivé.`); }
-  save(); renderSheet();
+// Rappels écrits par la personne : un texte et une heure, une fois par jour
+async function addReminder() {
+  const text = ($('#rem-text')?.value || '').trim(), time = $('#rem-time')?.value || '19:00';
+  if (!text) { toast(`Écris d'abord ton rappel.`); $('#rem-text')?.focus(); return; }
+  const passed = new Date().toTimeString().slice(0, 5) >= time;              // déjà passé aujourd'hui : il commence demain
+  S.reminders = [...(S.reminders || []), { id: uid(), text, time, last: passed ? today() : '' }];
+  save(); renderSheet(); toast(`Rappel ajouté à ${time}.`);
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') { try { await Notification.requestPermission(); renderSheet(); } catch (e) {} }
 }
-document.addEventListener('change', e => {
-  if (e.target.id !== 'rem-time') return;
-  S.reminder = S.reminder || { on: false, time: '19:00', last: '' };
-  S.reminder.time = e.target.value || '19:00'; S.reminder.last = ''; save();
-});
 async function notify(title, body) {
   try {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
@@ -1438,15 +1431,15 @@ async function notify(title, body) {
     new Notification(title, { body, icon: 'icon.svg' });
   } catch (e) {}
 }
-// Toutes les 30 secondes : si c'est l'heure, qu'il reste des habitudes et qu'on n'a pas déjà prévenu aujourd'hui
+// Toutes les 30 secondes : chaque rappel arrive une fois par jour, à son heure (notification, sinon message dans l'app)
 setInterval(() => {
-  const r = S.reminder;
-  if (PREVIEW || !r || !r.on || typeof Notification === 'undefined' || Notification.permission !== 'granted' || r.last === today()) return;
-  const now = new Date(), hhmm = now.toTimeString().slice(0, 5);
-  if (hhmm < r.time) return;
-  const left = S.habits.filter(h => !doneOn(h.id, today()));
-  r.last = today(); save();
-  if (left.length) notify(`Metrön`, `Une petite chose aujourd'hui ? ${left[0].name}.`);
+  if (PREVIEW || !(S.reminders || []).length) return;
+  const hhmm = new Date().toTimeString().slice(0, 5);
+  S.reminders.filter(r => r.last !== today() && hhmm >= r.time).forEach(r => {
+    r.last = today(); save();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') notify(`Metrön`, r.text);
+    else toast(r.text, 4000);
+  });
 }, 30000);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !PREVIEW) navigator.serviceWorker.register('sw.js').catch(() => {});

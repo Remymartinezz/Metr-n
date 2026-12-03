@@ -603,9 +603,9 @@ function viewFocusCta(m) {
   const low = off.s === 'low' || off.s === 'low2';
   return `<div class="card slide-card cta-card cta-focus sl" ${slStyle('focus')}>
     <p class="cta-eyebrow">À regarder</p>
-    <h3 class="cta-title">${esc(FOCUS_TITLE[off.s](off.name))}</h3>
-    <p class="cta-sub">${low ? `Une petite habitude suffirait pour revenir dans ta mesure.` : `Tu peux lever le pied, sans culpabiliser.`}</p>
-    <div class="cta-gauge" aria-hidden="true"><div class="gtrack"><i class="gzone"></i><i class="gmark" style="left:${off.p * 100}%;transform:translateX(-${off.p * 100}%);background:var(--dom-${off.id}-focus)"></i></div><small>${low ? `en dessous` : `au-dessus`} · ta mesure au centre</small></div>
+    <h3 class="cta-title">${esc(off.name)}</h3>
+    <p class="cta-sub">${low ? `Un peu en dessous de ta mesure. Une petite habitude suffit.` : `Au-dessus de ta mesure. Tu peux lever le pied.`}</p>
+    <div class="cta-gauge" aria-hidden="true"><div class="gtrack"><i class="gzone"></i><i class="gmark" style="left:${off.p * 100}%;transform:translateX(-${off.p * 100}%);background:var(--dom-${off.id}-focus)"></i></div><small>ta mesure au centre</small></div>
     <div class="cta-row"><button class="cta-btn" data-act="focus" data-v="${off.id}">Voir ses habitudes</button></div>
     ${off.s === 'high' ? `<div class="cta-hang">${chick({ mood: 'wide', flip: true, pal: off.id, look: [0, 0], deco: true })}</div>` : ``}
   </div>`;

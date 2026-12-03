@@ -251,7 +251,8 @@ function render() {
   const st = screen.scrollTop;
   screen.innerHTML = `<div class="pad ${ui.noAnim ? '' : 'rise'}">${viewDashboard()}</div>`;
   screen.scrollTop = st;
-  const car = $('#carousel'); if (car) car.scrollLeft = (ui.slide || 0) * slideStep(car);   // on reste sur la carte choisie
+  // Une carte demandée (démo, lien) : on descend jusqu'à elle
+  if (ui.slideName) { const el = document.querySelector(`[data-card="${ui.slideName}"]`); ui.slideName = null; if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })); }
   ui.noAnim = false; ui.animCurve = false;
   drawRadar(measure());
   updateIcon();
@@ -638,20 +639,21 @@ function viewDomainCta(m) {
 
 // Page « Aujourd'hui » : peu de cartes. Les premiers jours, seulement l'essentiel.
 function todaySlides(m) {
+  // Seulement les cartes ponctuelles : le bilan du dimanche soir et la proposition de départ
   const s = [];
-  if (ui.filter !== 'all' && m.some(z => z.id === ui.filter)) s.push([dname(ui.filter), viewDomainCta(m)]);   // sur un domaine : sa carte d'abord
-  if (isWeekCard()) s.push(['Ta semaine', viewWeekCta()]);                     // dimanche soir : le bilan de la semaine
-  s.push(['Aujourd\'hui', viewTodayCta()]);
+  if (isWeekCard()) s.push(['Ta semaine', viewWeekCta()]);
   if (S.profile.starter && !S.profile.dismissed) s.push(['Pour toi', viewStartCta()]);
-  if (S.habits.length && daysActive() >= 4) s.push(['À regarder', viewFocusCta(m)]);
+  if (!S.habits.length) s.push(['Aujourd\'hui', viewTodayCta()]);
   return s;
 }
-// Page « Équilibre » : les graphiques. Avant 7 jours, une seule carte qui explique ce qui arrive.
+// Page « Équilibre » : tout empilé, de haut en bas. Avant 7 jours, une seule carte qui explique ce qui arrive.
+const BAL_NAMES = ['Équilibre', 'À regarder', 'Évolution', 'Régularité', 'Répartition'];
 function balanceSlides(m) {
   if (!S.habits.length) return [];
   if (daysActive() < 7) return [['Premiers jours', viewObsCard()]];
   const s = [];
   if (m.length >= 3) s.push(['Équilibre', viewBalanceCard(m)]);
+  s.push(['À regarder', viewFocusCta(m)]);
   s.push(['Évolution', viewCurve()], ['Régularité', viewRegularity()], ['Répartition', viewShare()]);
   return s;
 }
@@ -687,17 +689,37 @@ function viewDashboard() {
   const hiddenN = ui.filter === 'all' && practiced.length && practiced.length < m.length ? m.length - practiced.length : 0;
   const rows = ui.filter !== 'all' ? m.filter(x => x.id === ui.filter) : hiddenN && !ui.allDoms ? practiced : m;
   const banner = S.profile.starter && !S.profile.dismissed;
+  // Les démos qui pointent un graphique ouvrent l'onglet Équilibre
+  if (ui.slideName && BAL_NAMES.includes(ui.slideName)) ui.tab = 'balance';
   const tab = ui.tab || 'today';
   const slides = tab === 'balance' ? balanceSlides(m) : todaySlides(m);
-  if (ui.slideName) { const k = slides.findIndex(s => s[0] === ui.slideName); if (k >= 0) ui.slide = k; ui.slideName = null; }
-  ui.slide = Math.min(ui.slide || 0, Math.max(0, slides.length - 1));
   const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
+  const brand = `<div class="topbar">
+      <div class="brand"><span class="me-tile" aria-hidden="true">${chick({ ...buddyOpts(S.profile.status, S.rhythm), look: [0, 0], deco: true })}</span><span class="wordmark">${WORD}</span></div>
+    </div>`;
+  // Les cartes s'empilent : on descend pour tout voir, rien n'est caché sur le côté
+  const stack = slides.length ? `<div class="stack">${slides.map(([n, html]) => `<div class="stack-item" data-card="${esc(n)}">${html}</div>`).join('')}</div>` : ``;
+
+  // Aujourd'hui : une ligne de résumé, puis ton journal tout de suite
+  if (tab === 'today') {
+    const dl = S.logs.filter(l => l.day === ui.day), dn = dl.length, dt = dl.reduce((a, l) => a + l.h, 0);
+    const sum = [ui.day === today() ? date : ``, dn ? `${dn} notée${plural(dn)} · ${fmtDur(dt)}` : `Rien de noté pour l'instant`].filter(Boolean).join(' · ');
+    return `
+  <div class="hero hero-flat">
+    ${brand}
+    <header class="head">
+      <div class="head-line"><h1 class="h1">${esc(dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1))}</h1>
+        <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.filter !== 'all' || ui.show !== 'all'}">${FILTER}</button></div>
+      <p class="today-sum">${esc(sum)}</p>
+    </header>
+    ${stack}
+  </div>
+  <section class="blk tracker-inline">${viewTracker()}</section>`;
+  }
 
   return `
-  <div class="hero">
-    <div class="topbar">
-      <div class="brand"><span class="me-tile" aria-hidden="true">${chick({ ...buddyOpts(S.profile.status, S.rhythm), look: [0, 0], deco: true })}</span><span class="wordmark">${WORD}</span></div>
-    </div>
+  <div class="hero hero-flat">
+    ${brand}
     <header class="head">
       <div class="head-line">
         <p class="eyebrow">${esc(date)}</p>
@@ -707,16 +729,12 @@ function viewDashboard() {
             `<button role="menuitemradio" data-act="period" data-v="${n}" aria-checked="${ui.period === n}">${n} derniers jours</button>`).join('')}</div>` : ``}`
           : `<span class="period-btn period-soon">7 derniers jours</span>`}</div>` : ``}
       </div>
-      <h1 class="h1">${tab === 'balance' ? `Ton équilibre` : hello}</h1>
+      <h1 class="h1">Ton équilibre</h1>
     </header>
-
-    ${slides.length ? `<div class="carousel" id="carousel" aria-label="Pour toi, fais glisser">${slides.map(([n, html]) =>
-      `<div class="slide" role="group" aria-label="${n}">${html}</div>`).join('')}</div>
-    ${slides.length > 1 ? `<div class="sdots" role="tablist" aria-label="Choisir une carte">${slides.map(([n], i) =>
-      `<button role="tab" data-act="slide" data-v="${i}" aria-label="${n}" aria-selected="${ui.slide === i}"></button>`).join('')}</div>` : ``}` : ``}
+    ${stack}
   </div>
 
-  ${tab === 'today' ? `<section class="blk tracker-inline">${viewTracker()}</section>` : S.habits.length && daysActive() >= 7 ? `` : `
+  ${S.habits.length && daysActive() >= 7 ? `` : `
   <section class="blk">
     <h2 class="h2">Détail par domaine${ui.filter === 'all' ? `` : ` <small>${esc(dname(ui.filter))}</small>`}</h2>
     <p class="note">La zone jaune est ta mesure : tu y es bien. Elle vient de tes habitudes (durée × fréquence), ${neuroWide() ? `de 70 % à 130 %` : `de 80 % à 120 %`}, et se déplace avec ton rythme « ${esc((RHYTHMS.find(r => r[0] === S.rhythm) || [])[1] || 'Normal')} ».${daysActive() < ui.period ? ` Pendant tes premiers jours, elle s'ajuste.` : ``}</p>
@@ -794,11 +812,25 @@ function viewTracker() {
     .sort((a, b) => doneOn(a.id, ui.day) - doneOn(b.id, ui.day));
   const dayLabel = ui.day === today() ? `Aujourd'hui` : new Date(ui.day + 'T12:00').toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' });
   const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
+  // Une ligne simple : nom et durée. Le reste (modifier, ajuster le temps) est dans la fiche, par la flèche ou un appui long.
+  const row = h => {
+    const done = doneOn(h.id, ui.day);
+    const lg = done ? S.logs.find(l => l.habit === h.id && l.day === ui.day) : null;
+    const canTime = ui.day === today(), running = S.timer && S.timer.habit === h.id;
+    return `<div class="hrow${canTime ? ' can-time' : ''}">
+      <button class="habit ${ui.pop === h.id ? 'pop' : ''}" style="--dc:var(--dom-${h.domain})" data-act="toggle" data-v="${h.id}" aria-pressed="${done}">
+        <span class="tick" aria-hidden="true">${miniChick({ mood: done ? 'wink' : 'open', pal: done ? h.domain : 'original' })}</span>
+        <span class="n"><b>${esc(h.name)}</b><small>${fmtDur(lg ? lg.h : h.h)}</small></span>
+      </button>
+      ${canTime ? `<button class="chrono-btn${running ? ' on' : ''}" data-act="${running ? 'chrono-stop' : 'chrono-start'}" data-v="${h.id}" aria-label="${running ? 'Arrêter le chrono' : 'Lancer le chrono'} pour ${esc(h.name)}">${running ? CHRONO_STOP : CHRONO_PLAY}</button>` : ``}
+      <button class="pen more" data-act="edit" data-v="${h.id}" aria-label="Détails de ${esc(h.name)}"><span aria-hidden="true">›</span></button>
+      ${running ? `<div class="hdur hrun"><span>Chrono en cours</span><b class="chrono-t" aria-live="off">${fmtClock(Date.now() - S.timer.t0)}</b>
+        <button class="stop" data-act="chrono-stop" data-v="${h.id}">Arrêter</button></div>` : ``}
+    </div>`;
+  };
+  // Regroupé par domaine (sauf quand un domaine est filtré)
+  const groups = ui.filter !== 'all' ? [[ui.filter, list]] : ORDER.map(id => [id, list.filter(h => h.domain === id)]).filter(g => g[1].length);
   return `<div id="habits-blk">
-    <div class="blk-head">
-      <h2 class="h2">${esc(dayLabel)}</h2>
-      <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.filter !== 'all' || ui.show !== 'all'}">${FILTER}</button>
-    </div>
     ${ui.filter !== 'all' || ui.show !== 'all' ? `<div class="active-filters">
       ${ui.filter !== 'all' ? `<button class="afil" data-act="filter" data-v="all"><i class="ddot sh-${ui.filter}" style="background:var(--dom-${ui.filter}-focus)"></i>${esc(dname(ui.filter))} <span>✕</span></button>` : ``}
       ${ui.show !== 'all' ? `<button class="afil" data-act="show" data-v="all">${SHOW[ui.show]} <span>✕</span></button>` : ``}
@@ -812,31 +844,12 @@ function viewTracker() {
     </div>
 
     <div class="habits">
-      ${list.length ? list.map(h => {
-        const done = doneOn(h.id, ui.day), wk = weekCount(h.id);
-        const lg = done ? S.logs.find(l => l.habit === h.id && l.day === ui.day) : null;
-        const canTime = ui.day === today(), running = S.timer && S.timer.habit === h.id;
-        return `<div class="hrow${lg ? ' has-dur' : ''}${canTime ? ' can-time' : ''}">
-          <button class="habit ${ui.pop === h.id ? 'pop' : ''}" style="--dc:var(--dom-${h.domain})" data-act="toggle" data-v="${h.id}" aria-pressed="${done}">
-            <span class="tick" aria-hidden="true">${miniChick({ mood: done ? 'wink' : 'open', pal: done ? h.domain : 'original' })}</span>
-            <span class="n"><b>${esc(h.name)}</b><small><i class="ddot sh-${h.domain}" style="background:var(--dom-${h.domain})" aria-hidden="true"></i>${fmtDur(h.h)}<span class="dn">${esc(dname(h.domain))}</span><span class="wk">${wk} cette sem.</span></small></span>
-          </button>
-          ${canTime ? `<button class="chrono-btn${running ? ' on' : ''}" data-act="${running ? 'chrono-stop' : 'chrono-start'}" data-v="${h.id}" aria-label="${running ? 'Arrêter le chrono' : 'Lancer le chrono'} pour ${esc(h.name)}">${running ? CHRONO_STOP : CHRONO_PLAY}</button>` : ``}
-          <button class="pen" data-act="edit" data-v="${h.id}" aria-label="Modifier ${esc(h.name)}">${PEN}</button>
-          ${running ? `<div class="hdur hrun"><span>Chrono en cours</span><b class="chrono-t" aria-live="off">${fmtClock(Date.now() - S.timer.t0)}</b>
-            <button class="stop" data-act="chrono-stop" data-v="${h.id}">Arrêter</button></div>` : ``}
-          ${lg && !running ? `<div class="hdur"><span>Temps passé <small>(facultatif)</small></span>
-            <button data-act="row-dur" data-v="${h.id}|-1" aria-label="Moins de temps pour ${esc(h.name)}">−</button>
-            <b aria-live="polite">${fmtDur(lg.h)}</b>
-            <button data-act="row-dur" data-v="${h.id}|1" aria-label="Plus de temps pour ${esc(h.name)}">+</button></div>` : ``}
-        </div>`;
-      }).join('') : `<div class="empty-art">${inDom.length && ui.show === 'todo' ? miniChick({ mood: 'happy', acc: ['confetti'] }) : miniChick({ mood: 'wide', acc: ['boite'] })}<p class="empty">${inDom.length ? (ui.show === 'todo' ? `Tout est noté pour ce jour.` : `Rien de noté pour l'instant.`) : `Aucune habitude ici.`}</p></div>`}
+      ${list.length ? groups.map(([id, hs]) => `<section class="hgrp" data-dom="${id}" aria-label="${esc(dname(id))}">
+        <h3 class="hgrp-h"><i class="ddot sh-${id}" style="background:var(--dom-${id})" aria-hidden="true"></i>${esc(dname(id))}</h3>
+        ${hs.map(row).join('')}</section>`).join('') : `<div class="empty-art">${inDom.length && ui.show === 'todo' ? miniChick({ mood: 'happy', acc: ['confetti'] }) : miniChick({ mood: 'wide', acc: ['boite'] })}<p class="empty">${inDom.length ? (ui.show === 'todo' ? `Tout est noté pour ce jour.` : `Rien de noté pour l'instant.`) : `Aucune habitude ici.`}</p></div>`}
     </div>
     <button class="add" data-act="add">+ Ajouter une habitude</button>
-</div>
-    <div class="tracker-doms">${doms.length > 1 ? `<span class="lbl">Par domaine</span><div class="chips">
-      <button class="chip" data-act="filter" data-v="all" aria-pressed="${ui.filter === 'all'}">Tout</button>
-      ${doms.map(id => `<button class="chip" data-act="filter" data-v="${id}" aria-pressed="${ui.filter === id}"><i class="ddot sh-${id}" style="background:var(--dom-${id})"></i>${esc(dname(id))}</button>`).join('')}</div>` : ``}</div>`;
+</div>`;
 }
 function openSheet(id) { ui.sheetBack = ui.sheet === 'tracker' && id !== 'tracker' ? 'tracker' : null; ui.sheet = id; renderSheet(); }
 function renderSheet() {
@@ -975,7 +988,8 @@ function islandFlash(h) {
 }
 function renderIsland() {
   const el = $('#island'); if (!el) return;
-  const off = ui.onboarding || (IPHONE && matchMedia('(max-width: 500px)').matches);   // sur un vrai iPhone : on laisse la sienne
+  // Seulement quand c'est utile : un chrono qui tourne, ou « Noté » juste après un geste. Sur un vrai iPhone : on laisse la sienne.
+  const off = ui.onboarding || (IPHONE && matchMedia('(max-width: 500px)').matches) || (!islandMsg && !S.timer && !ui.islandOpen);
   el.classList.toggle('isl-off', off);
   if (off) { el.innerHTML = ''; return; }
   // Les habitudes à faire : on choisit laquelle avec les points, pas d'ordre imposé
@@ -998,7 +1012,7 @@ function renderIsland() {
     mode = 'mini';
     const nt = S.logs.filter(l => l.day === today()).length;
     const th = S.timer && S.habits.find(x => x.id === S.timer.habit);
-    if (th) html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${esc(th.name)} · <span class="chrono-t">${fmtClock(Date.now() - S.timer.t0)}</span></b></span>`;
+    if (th) html = `<button class="isl-hit" data-act="goto" aria-label="Voir le chrono de ${esc(th.name)}"></button>${face}<span class="isl-txt"><b>${esc(th.name)} · <span class="chrono-t">${fmtClock(Date.now() - S.timer.t0)}</span></b></span>`;
     else html = `<button class="isl-hit" data-act="island" aria-label="Ouvrir l’île Metrön"></button>${face}<span class="isl-txt"><b>${nt ? `${nt} activité${plural(nt)} notée${plural(nt)}` : `Qu’as-tu fait aujourd’hui ?`}</b></span>`;
   }
   el.dataset.mode = mode; el.innerHTML = html;
@@ -1061,11 +1075,12 @@ document.addEventListener('click', e => {
     case 'tab': ui.tab = v; ui.slide = 0; ui.periodOpen = false; ui.animCurve = true; render(); $('#screen').scrollTop = 0; break;
     // La liste des habitudes vit sur la page « Aujourd'hui »
     case 'goto': case 'focus': {
-      if (act === 'focus') { ui.filter = v; ui.show = 'all'; }
+      // « Voir ses habitudes » : on descend jusqu'au groupe de ce domaine dans le journal
+      if (act === 'focus') { ui.filter = 'all'; ui.show = 'all'; }
       ui.tab = 'today'; ui.slide = 0; redraw();
-      $('#habits-blk')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); break;
+      (act === 'focus' && $(`.hgrp[data-dom="${v}"]`) || $('#habits-blk'))?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); break;
     }
-    case 'slide-name': if ((ui.tab || 'today') !== 'balance') { ui.tab = 'balance'; ui.slideName = v; ui.animCurve = true; render(); $('#screen').scrollTop = 0; break; } { const c = $('#carousel'); const k = [...document.querySelectorAll('.sdots button')].findIndex(b => b.getAttribute('aria-label') === v); if (c && k >= 0) { ui.slide = k; goSlide(c, k); document.querySelectorAll('.sdots button').forEach((b, i) => b.setAttribute('aria-selected', i === k)); } break; }
+    case 'slide-name': ui.tab = 'balance'; ui.slideName = v; ui.animCurve = true; render(); break;
     case 'show-cycle': ui.show = { all: 'todo', todo: 'done', done: 'all' }[ui.show]; redraw(); break;
     case 'slide': { const c = $('#carousel'); ui.slide = +v; if (c) goSlide(c, +v); document.querySelectorAll('.sdots button').forEach((b, i) => b.setAttribute('aria-selected', i === +v)); break; }
     case 'day': ui.day = v; redraw(); break;

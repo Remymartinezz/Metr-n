@@ -251,6 +251,8 @@ function render() {
   const st = screen.scrollTop;
   screen.innerHTML = `<div class="pad ${ui.noAnim ? '' : 'rise'}">${viewDashboard()}</div>`;
   screen.scrollTop = st;
+  // La pastille du domaine choisi reste visible dans sa ligne
+  const pk = $('.dom-pick'), ch = pk && pk.querySelector('[aria-pressed="true"]'); if (ch) pk.scrollLeft = Math.max(0, ch.offsetLeft - 24);
   // Une carte demandée (démo, lien) : on descend jusqu'à elle
   if (ui.slideName) { const el = document.querySelector(`[data-card="${ui.slideName}"]`); ui.slideName = null; if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })); }
   ui.noAnim = false; ui.animCurve = false;
@@ -473,15 +475,15 @@ function viewCurve() {
   }
 
   return `<div class="card slide-card curve-card sl" ${slStyle('curve')}>
-    <div class="curve-head"><b>Évolution</b><small>${only ? esc(dname(only)) : `moyenne de tes domaines`}</small></div>
+    <p class="chart-q">Évolution${only ? ` · ${esc(dname(only))}` : ``}</p>
+    <h3 class="chart-say">${note}</h3>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution de ton équilibre sur ${span} jours">
       <rect class="c-band" x="${L}" y="${f(y(.7))}" width="${iw}" height="${f(y(.4) - y(.7))}" rx="8"/>
       <text class="c-tag" x="${W - L - 6}" y="${f(y(.55) + 3)}" text-anchor="end">ta mesure</text>
-      ${only ? `` : ids.map(id => path(dom(id), 'c-thin', `stroke:var(--dom-${id})`)).join('')}
       ${path(main, 'c-main' + (only ? ' hot' : ''), `stroke:${mainColor}`)}${lastDot(main, mainColor)}
       ${labels}
     </svg>
-    <p class="cap">${note}</p>
+    <p class="chart-how">La ligne, c'est toi jour après jour. Dans la bande jaune, tu es dans ta mesure.</p>
   </div>`;
 }
 
@@ -495,12 +497,14 @@ function viewBalanceCard(m) {
   // Une barre par domaine : la bande jaune = ta mesure, le point = toi. Même échelle que partout (0,4–0,7 = dans la mesure).
   const inN = m.filter(z => z.s === 'in').length;
   return `<div class="card slide-card bal-card sl" ${slStyle('balance')}>
-    <div class="curve-head"><b>${inN} sur ${m.length} dans ta mesure</b></div>
+    <p class="chart-q">Ton équilibre</p>
+    <h3 class="chart-say">${inN} domaine${plural(inN)} sur ${m.length} dans ta mesure</h3>
     <p class="bal-legend"><i class="bal-zone-key" aria-hidden="true"></i>ta mesure <i class="bal-dot-key" aria-hidden="true"></i>toi</p>
     <ul class="bal-rows">${m.map(z => `<li><button data-act="focus" data-v="${z.id}" aria-label="${esc(z.name)} : ${fmt1(z.v)} h, ${WORDS[z.s]}">
       <span class="bal-name"><i class="ddot sh-${z.id}" style="background:var(--dom-${z.id})" aria-hidden="true"></i>${esc(z.name)}</span>
       <span class="bal-track" aria-hidden="true"><i class="bal-zone"></i><i class="mark bal-dot" data-id="${z.id}" data-p="${z.p}" style="left:${(prevMark[z.id] ?? 0) * 100}%;background:var(--dom-${z.id}-focus)"></i></span>
-    </button></li>`).join('')}</ul></div>`;
+    </button></li>`).join('')}</ul>
+    <p class="chart-how">Le point, c'est toi. La bande jaune, c'est là où tu es bien. Touche un domaine pour le voir.</p></div>`;
 }
 // Régularité : combien d'habitudes cochées chaque jour
 function viewRegularity() {
@@ -520,7 +524,8 @@ function viewRegularity() {
     ? `${active} jour${plural(active)} actif${plural(active)} sur ${real.length}. En moyenne ${fmt1(avg)} habitude${plural(avg)} par jour, pour ${fmt1(planned)} prévue${plural(planned)}.`
     : `La régularité se dessine au fil des jours.`;
   return `<div class="card slide-card curve-card sl" ${slStyle('regular')}>
-    <div class="curve-head"><b>Régularité</b><small>habitudes cochées par jour</small></div>
+    <p class="chart-q">Régularité</p>
+    <h3 class="chart-say">${real.length ? `Actif ${active} jour${plural(active)} sur ${real.length}` : `Ça se dessine au fil des jours`}</h3>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Habitudes cochées chaque jour sur ${span} jours">
       <line class="r-plan" x1="${L}" x2="${W - R}" y1="${f(y(planned))}" y2="${f(y(planned))}"/>
       <text class="c-tag" x="${W - R}" y="${f(y(planned) - 4)}" text-anchor="end">prévu</text>
@@ -528,7 +533,7 @@ function viewRegularity() {
       <text x="${L}" y="${H - 6}" text-anchor="start">${fmtD(Date.now() - (span - 1) * DAY)}</text>
       <text x="${W - R}" y="${H - 6}" text-anchor="end">Auj.</text>
     </svg>
-    <p class="cap">${note}</p>
+    <p class="chart-how">Une barre = un jour : plus elle est haute, plus tu as noté d'activités. La ligne = ce que tu avais prévu.</p>
   </div>`;
 }
 
@@ -556,7 +561,9 @@ function viewShare() {
       <ul>${legend}</ul></div>`;
   }
   return `<div class="card slide-card sl" ${slStyle('share')}>
-    <div class="curve-head"><b>Répartition</b><small>où va ton temps éveillé</small></div>${body}</div>`;
+    <p class="chart-q">Répartition</p>
+    <h3 class="chart-say">${tot ? `Ton temps éveillé va surtout à : ${esc(dname(ids[hrs.indexOf(Math.max(...hrs))]))}` : `Rien de noté pour l'instant`}</h3>${body}
+    ${tot ? `<p class="chart-how">Chaque couleur = un domaine, sa part de ton temps noté (sans le sommeil).</p>` : ``}</div>`;
 }
 
 /* ---------- Cartes d'action : ce qui compte pour toi, là, maintenant ---------- */
@@ -659,7 +666,7 @@ function bubbleMsg(m) {
   return { mood: 'happy', t: `Tu es dans ta mesure.`, s: `Rien à corriger. Continue sans en faire plus.` };
 }
 function viewBubble(m) {
-  if (ui.day !== today() || S.bubbleOff === today()) return ``;
+  if (ui.day !== today() || S.bubbleOff === today() || ui.filter !== 'all') return ``;   // sur un domaine choisi, la liste parle d'elle-même
   const b = bubbleMsg(m); if (!b) return ``;
   return `<div class="bubble-row" role="status">
     <span class="bubble-chick" aria-hidden="true">${chick({ mood: b.mood, acc: b.acc || [], pal: b.pal, look: [1, 0], deco: true })}</span>
@@ -1102,7 +1109,7 @@ document.addEventListener('click', e => {
     case 'wrap-next': wrapGo(1); break;
     case 'wrap-prev': wrapGo(-1); break;
     case 'wrap-close': closeWrap(); break;
-    case 'wrap-focus': closeWrap(); ui.tab = 'today'; ui.filter = 'all'; redraw(); requestAnimationFrame(() => $(`.hgrp[data-dom="${v}"]`)?.scrollIntoView({ block: 'start' })); break;
+    case 'wrap-focus': closeWrap(); ui.tab = 'today'; ui.filter = v; ui.day = today(); redraw(); $('#screen').scrollTop = 0; break;
     case 'bubble-off': S.bubbleOff = today(); save(); redraw(); break;
     case 'dismiss-banner': S.profile.dismissed = true; save(); redraw(); break;
 
@@ -1118,10 +1125,13 @@ document.addEventListener('click', e => {
     case 'tab': ui.tab = v; ui.slide = 0; ui.periodOpen = false; ui.animCurve = true; render(); $('#screen').scrollTop = 0; break;
     // La liste des habitudes vit sur la page « Aujourd'hui »
     case 'goto': case 'focus': {
-      // « Voir ses habitudes » : on descend jusqu'au groupe de ce domaine dans le journal
-      if (act === 'focus') { ui.filter = 'all'; ui.show = 'all'; }
+      // « Voir Social » : le journal filtré sur ce domaine (pastille choisie, jours où il a été fait, ses habitudes seulement)
+      if (act === 'focus') { ui.filter = v; ui.show = 'all'; ui.day = today(); }
+      const was = ui.tab || 'today';
       ui.tab = 'today'; ui.slide = 0; redraw();
-      requestAnimationFrame(() => (act === 'focus' && $(`.hgrp[data-dom="${v}"]`) || $('#habits-blk'))?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })); break;
+      if (act === 'focus' || was !== 'today') $('#screen').scrollTop = 0;
+      else requestAnimationFrame(() => $('#habits-blk')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }));
+      break;
     }
     case 'slide-name': ui.tab = 'balance'; ui.slideName = v; ui.animCurve = true; render(); break;
     case 'show-cycle': ui.show = { all: 'todo', todo: 'done', done: 'all' }[ui.show]; redraw(); break;

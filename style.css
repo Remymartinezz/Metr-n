@@ -1172,3 +1172,10 @@ html[data-motion="off"] .bubble-row { animation: none; }
 .wrap-links svg { width: 40px; height: auto; flex: none; }
 .wrap-links b { display: block; font-size: 15px; }
 .wrap-links small { color: var(--muted); font-size: 13px; }
+/* Les boutons du résumé passent au-dessus des zones « précédent / suivant » */
+.wr-body { z-index: 2; }
+/* Graphiques : la réponse d'abord, en phrase ; puis comment lire */
+.chart-q { font-size: 12.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--sl-i, var(--ink)); opacity: var(--sl-o, .7); }
+.chart-say { font-size: 21px; line-height: 1.2; font-weight: 650; letter-spacing: -.015em; color: var(--sl-i, var(--ink)); margin: 4px 0 10px; }
+.chart-how { font-size: 13.5px; line-height: 1.4; color: var(--sl-i, var(--ink)); opacity: var(--sl-o, .75); margin-top: 10px; }
+.stack .slide-card .cap { display: none; }

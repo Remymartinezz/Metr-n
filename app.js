@@ -641,7 +641,7 @@ function viewDomainCta(m) {
 function todaySlides(m) {
   // Seulement les cartes ponctuelles : le bilan du dimanche soir et la proposition de départ
   const s = [];
-  if (isWeekCard()) s.push(['Ta semaine', viewWeekCta()]);
+  const w = wrapToOffer(); if (w) s.push(['Ton résumé', viewWrapCta(w)]);   // fin de semaine / début de mois : le résumé en story
   if (S.profile.starter && !S.profile.dismissed) s.push(['Pour toi', viewStartCta()]);
   if (!S.habits.length) s.push(['Aujourd\'hui', viewTodayCta()]);
   return s;
@@ -756,6 +756,7 @@ function viewDashboard() {
       </div>
       <h1 class="h1">Ton équilibre</h1>
     </header>
+    ${S.habits.length && daysActive() >= 7 && S.logs.length ? `<div class="wrap-links"><button data-act="wrap-open" data-v="7">${chick({ acc: ['confetti'], mood: 'happy', deco: true })}<span><b>Ma semaine</b><small>en 5 images</small></span></button>${daysActive() >= 14 ? `<button data-act="wrap-open" data-v="30">${chick({ acc: ['livre'], mood: 'happy', deco: true })}<span><b>Mon mois</b><small>en 5 images</small></span></button>` : ``}</div>` : ``}
     ${stack}
   </div>
 
@@ -1097,6 +1098,11 @@ document.addEventListener('click', e => {
       if (ui.step <= ui.obMin) { ui.onboarding = false; redraw(); }
       else { ui.step--; ui.dir = 'bck'; render(); $('#screen').scrollTop = 0; }
       break;
+    case 'wrap-open': openWrap(+v); break;
+    case 'wrap-next': wrapGo(1); break;
+    case 'wrap-prev': wrapGo(-1); break;
+    case 'wrap-close': closeWrap(); break;
+    case 'wrap-focus': closeWrap(); ui.tab = 'today'; ui.filter = 'all'; redraw(); requestAnimationFrame(() => $(`.hgrp[data-dom="${v}"]`)?.scrollIntoView({ block: 'start' })); break;
     case 'bubble-off': S.bubbleOff = today(); save(); redraw(); break;
     case 'dismiss-banner': S.profile.dismissed = true; save(); redraw(); break;
 
@@ -1650,6 +1656,140 @@ function toastHtml(html, ms = 3400) {
 window.addEventListener('offline', () => toastHtml(`<span class="tchick">${miniChick({ acc: ['the'], pal: 'repos', mood: 'happy' })}</span><span>Hors ligne : Metrön marche quand même.</span>`));
 window.addEventListener('online', () => toast(`De retour en ligne.`));
 
+/* ---------- Ton résumé, façon story : 5 écrans, une fois par semaine et une fois par mois ---------- */
+
+// La semaine se termine le dimanche : le résumé arrive dimanche dès 17 h et reste proposé le lundi.
+const lastSunday = () => { const d = new Date(); return dayKey(Date.now() - (d.getDay() === 0 ? 0 : d.getDay()) * DAY); };
+const monthKey = () => dayKey(Date.now()).slice(0, 7);
+const wrapWeekReady = () => { const d = new Date(); return ui.forceWeek || (d.getDay() === 0 && d.getHours() >= 17) || d.getDay() === 1; };
+const wrapMonthReady = () => new Date().getDate() <= 3 && daysActive() >= 14;
+// Quel résumé proposer en arrivant (pas encore vu) : le mois d'abord, sinon la semaine
+function wrapToOffer() {
+  const seen = S.wrapSeen || {};
+  if (!S.logs.some(l => inWindow(l.day, 7))) return 0;
+  if (wrapMonthReady() && seen.month !== monthKey()) return 30;
+  if (wrapWeekReady() && seen.week !== lastSunday()) return 7;
+  return 0;
+}
+function viewWrapCta(n) {
+  return `<div class="card slide-card cta-card cta-week sl" ${slStyle('week')}>
+    <p class="cta-eyebrow">${n === 30 ? `Nouveau mois` : `Fin de semaine`}</p>
+    <h3 class="cta-title">${n === 30 ? `Ton mois en 5 images` : `Ta semaine en 5 images`}</h3>
+    <p class="cta-sub">Un petit résumé de ce que tu as noté. Ça prend 30 secondes.</p>
+    <div class="cta-row"><button class="cta-btn" data-act="wrap-open" data-v="${n}">Voir mon résumé</button></div>
+    <div class="cta-char">${chick({ acc: ['confetti'], mood: 'happy', deco: true })}</div>
+  </div>`;
+}
+
+// Les chiffres du résumé, sur les n derniers jours
+function wrapData(n) {
+  const L = S.logs.filter(l => inWindow(l.day, n));
+  const hours = L.reduce((a, l) => a + l.h, 0);
+  const days = new Set(L.map(l => l.day)).size;
+  const span = Math.min(n, Math.max(1, daysActive()));
+  const byDom = ORDER.map(id => [id, L.filter(l => l.domain === id).reduce((a, l) => a + l.h, 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const awake = byDom.filter(x => x[0] !== 'sommeil');
+  const top = (awake[0] || byDom[0] || [null, 0]);
+  const m = measure(Date.now(), n);
+  const inN = m.filter(z => z.s === 'in').length;
+  // Activités par jour de la semaine (lundi → dimanche)
+  const wd = [0, 0, 0, 0, 0, 0, 0];
+  L.forEach(l => { wd[(new Date(l.day + 'T12:00').getDay() + 6) % 7]++; });
+  const best = wd.indexOf(Math.max(...wd));
+  const low = m.filter(z => z.s === 'low' || z.s === 'low2').sort((a, b) => a.p - b.p)[0];
+  const fmtD = at => new Date(at).toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' });
+  return { n, count: L.length, hours, days, span, top, topShare: hours ? Math.round(top[1] / (awake.reduce((a, x) => a + x[1], 0) || hours) * 100) : 0, m, inN, wd, best, low, range: `${fmtD(Date.now() - (n - 1) * DAY)} – ${fmtD(Date.now())}` };
+}
+
+const WD_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+function wrapSlides(d) {
+  const per = d.n === 30 ? `ce mois` : `cette semaine`;
+  const s = [];
+  // 1. Le total
+  s.push(['week', `<p class="wr-eyebrow">${d.n === 30 ? `Ton mois` : `Ta semaine`} · ${esc(d.range)}</p>
+    <p class="wr-big" data-count="${d.count}">${d.count}</p>
+    <h2 class="wr-title">activité${plural(d.count)} notée${plural(d.count)}</h2>
+    <p class="wr-sub">${fmtDur(d.hours)} au total. Actif ${d.days} jour${plural(d.days)} sur ${d.span}.</p>
+    <div class="wr-char">${chick({ acc: ['confetti'], mood: 'happy', deco: true })}</div>`]);
+  // 2. Le domaine phare
+  if (d.top[0]) s.push(['regular', `<p class="wr-eyebrow">Ton domaine phare</p>
+    <i class="wr-shape ddot sh-${d.top[0]}" style="background:var(--dom-${d.top[0]}-focus)" aria-hidden="true"></i>
+    <h2 class="wr-title wr-xl">${esc(dname(d.top[0]))}</h2>
+    <p class="wr-sub">${fmtDur(d.top[1])} ${per}${d.top[0] !== 'sommeil' && d.topShare ? `, soit ${d.topShare} % de ton temps noté hors sommeil` : ``}.</p>
+    <div class="wr-char">${chick({ acc: [DOM_ACC[d.top[0]]], pal: d.top[0], mood: 'happy', deco: true })}</div>`]);
+  // 3. L'équilibre
+  if (d.m.length) s.push(['balance', `<p class="wr-eyebrow">Ton équilibre</p>
+    <p class="wr-big" data-count="${d.inN}">${d.inN}<span class="wr-of"> / ${d.m.length}</span></p>
+    <h2 class="wr-title">domaine${plural(d.inN)} dans ta mesure</h2>
+    <ul class="wr-bars">${d.m.map(z => `<li><span><i class="ddot sh-${z.id}" style="background:var(--dom-${z.id})" aria-hidden="true"></i>${esc(z.name)}</span><span class="bal-track"><i class="bal-zone"></i><i class="bal-dot" style="left:${z.p * 100}%;background:var(--dom-${z.id}-focus)"></i></span></li>`).join('')}</ul>`]);
+  // 4. Le jour le plus actif
+  const max = Math.max(1, ...d.wd);
+  s.push(['curve', `<p class="wr-eyebrow">Ton jour le plus actif</p>
+    <h2 class="wr-title wr-xl">${d.n === 30 ? `Le ${WD_NAMES[d.best]}` : `${WD_NAMES[d.best].charAt(0).toUpperCase()}${WD_NAMES[d.best].slice(1)}`}</h2>
+    <div class="wr-week" aria-hidden="true">${d.wd.map((c, i) => `<span class="${i === d.best ? 'on' : ''}"><i style="height:${Math.round(c / max * 100)}%"></i><small>${WD_NAMES[i].charAt(0).toUpperCase()}</small></span>`).join('')}</div>
+    <p class="wr-sub">${d.wd[d.best]} activité${plural(d.wd[d.best])} notée${plural(d.wd[d.best])} ${d.n === 30 ? `les ${WD_NAMES[d.best]}s` : `ce jour-là`}.</p>`]);
+  // 5. Pour la suite : une seule idée, sans pression
+  s.push(['focus', `<p class="wr-eyebrow">Pour la suite</p>
+    <h2 class="wr-title">${d.low ? `Un peu de ${esc(d.low.name.toLowerCase())} ?` : `Continue comme ça.`}</h2>
+    <p class="wr-sub">${d.low ? `C'est le domaine le plus loin de ta mesure. Une petite habitude suffirait, si tu en as envie.` : `Ton équilibre tient. Pas besoin d'en faire plus.`}</p>
+    <div class="wr-actions">${d.low ? `<button class="wr-btn" data-act="wrap-focus" data-v="${d.low.id}">Voir ${esc(d.low.name)}</button>` : ``}<button class="wr-btn ghost" data-act="wrap-close">Terminer</button></div>
+    <div class="wr-char">${chick({ mood: d.low ? 'open' : 'happy', look: [0, 0], deco: true })}</div>`]);
+  return s;
+}
+
+let wrapT = 0;
+const WRAP_MS = 6500;
+function openWrap(n) {
+  const d = wrapData(n);
+  ui.wrap = { n, i: 0, slides: wrapSlides(d) };
+  S.wrapSeen = { ...(S.wrapSeen || {}), [n === 30 ? 'month' : 'week']: n === 30 ? monthKey() : lastSunday() };
+  save();
+  let el = $('#wrap');
+  if (!el) { el = document.createElement('div'); el.id = 'wrap'; el.className = 'wrap'; $('#phone').appendChild(el); }
+  el.hidden = false;
+  renderWrap();
+}
+function renderWrap() {
+  const w = ui.wrap, el = $('#wrap'); if (!w || !el) return;
+  const [k, html] = w.slides[w.i];
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', w.n === 30 ? 'Ton mois en résumé' : 'Ta semaine en résumé');
+  el.innerHTML = `<div class="wr-slide sl" ${slStyle(k)}>
+    <div class="wr-prog" aria-hidden="true">${w.slides.map((_, i) => `<i class="${i < w.i ? 'done' : i === w.i ? 'now' : ''}"><b style="animation-duration:${WRAP_MS}ms"></b></i>`).join('')}</div>
+    <button class="wr-x" data-act="wrap-close" aria-label="Fermer le résumé">✕</button>
+    <button class="wr-prev" data-act="wrap-prev" aria-label="Écran précédent"></button>
+    <button class="wr-next" data-act="wrap-next" aria-label="Écran suivant"></button>
+    <div class="wr-body" aria-live="polite">${html}</div>
+  </div>`;
+  // Les gros chiffres montent jusqu'à leur valeur
+  if (!reduced()) el.querySelectorAll('[data-count]').forEach(n => {
+    const to = +n.dataset.count, rest = n.innerHTML.replace(/^\d+/, ''), t0 = performance.now();
+    const step = t => { const k = Math.min(1, (t - t0) / 900); n.innerHTML = Math.round(to * EASE(k)) + rest; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  // Avance toute seule, sauf sur le dernier écran ou si les animations sont réduites
+  clearTimeout(wrapT);
+  el.classList.toggle('still', reduced());
+  if (!reduced() && w.i < w.slides.length - 1) wrapT = setTimeout(() => wrapGo(1), WRAP_MS);
+}
+function wrapGo(dir) {
+  const w = ui.wrap; if (!w) return;
+  const i = w.i + dir;
+  if (i < 0) return;
+  if (i >= w.slides.length) return closeWrap();
+  w.i = i; renderWrap();
+}
+function closeWrap() {
+  clearTimeout(wrapT); ui.wrap = null;
+  const el = $('#wrap'); if (el) { el.hidden = true; el.innerHTML = ''; }
+  ui.noAnim = true; render();
+}
+document.addEventListener('keydown', e => {
+  if (!ui.wrap) return;
+  if (e.key === 'Escape') closeWrap();
+  else if (e.key === 'ArrowRight') wrapGo(1);
+  else if (e.key === 'ArrowLeft') wrapGo(-1);
+});
+
 if (PREVIEW) previewScreen(PREVIEW);
 if (!ui.onboarding && !PREVIEW) save();      // à la première ouverture, rien n'est gardé tant que l'accueil n'est pas passé
 runQuick();
@@ -1659,3 +1799,4 @@ if (ui.sheet) renderSheet();
 /* Échap ferme la feuille ouverte ; la feuille prend le focus pour les lecteurs d'écran */
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet) closeSheet(); });
 new MutationObserver(() => { const sh = $('#sheet'); if (!sh.hidden && !sh.dataset.focused) { sh.dataset.focused = '1'; const p = $('#sheet-panel'); p.tabIndex = -1; p.focus({ preventScroll: true }); } if (sh.hidden) delete sh.dataset.focused; }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
+

@@ -1803,7 +1803,7 @@ function openWrap(n) {
   S.wrapSeen = { ...(S.wrapSeen || {}), [n === 30 ? 'month' : 'week']: n === 30 ? monthKey() : lastSunday() };
   save();
   let el = $('#wrap');
-  if (!el) { el = document.createElement('div'); el.id = 'wrap'; el.className = 'wrap'; $('#phone').appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'wrap'; el.className = 'story'; $('#phone').appendChild(el); }
   el.hidden = false;
   renderWrap();
 }

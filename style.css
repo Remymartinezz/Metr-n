@@ -1123,16 +1123,16 @@ html[data-motion="off"] .bubble-row { animation: none; }
 .settings-page .set-grp:first-child { margin-top: 22px; }
 
 /* ---------- Résumé façon story ---------- */
-.wrap { position: absolute; inset: 0; z-index: 60; }
+.story { position: absolute; inset: 0; z-index: 60; }
 .wr-slide { position: absolute; inset: 0; background: var(--sl); color: var(--sl-i); display: flex; flex-direction: column; padding: 64px 28px 40px; overflow: hidden; animation: wr-in 380ms var(--ease) both; }
 @keyframes wr-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
-.wrap.still .wr-slide { animation: none; }
+.story.still .wr-slide { animation: none; }
 .wr-prog { position: absolute; top: 18px; left: 16px; right: 16px; display: flex; gap: 5px; z-index: 3; }
 .wr-prog i { flex: 1; height: 3.5px; border-radius: 3px; background: color-mix(in srgb, var(--sl-i) 25%, transparent); overflow: hidden; }
 .wr-prog i b { display: block; height: 100%; width: 0; background: var(--sl-i); }
 .wr-prog i.done b { width: 100%; }
 .wr-prog i.now b { animation: wr-bar linear forwards; }
-.wrap.still .wr-prog i.now b { animation: none; width: 100%; }
+.story.still .wr-prog i.now b { animation: none; width: 100%; }
 @keyframes wr-bar { from { width: 0; } to { width: 100%; } }
 .wr-x { position: absolute; top: 30px; right: 14px; z-index: 4; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--sl-i); font-size: 20px; }
 .wr-prev, .wr-next { position: absolute; top: 80px; bottom: 0; z-index: 1; border: 0; background: transparent; }
@@ -1143,7 +1143,7 @@ html[data-motion="off"] .bubble-row { animation: none; }
 .wr-body > * { animation: wr-up 520ms var(--ease) both; }
 .wr-body > *:nth-child(2) { animation-delay: 80ms; } .wr-body > *:nth-child(3) { animation-delay: 160ms; } .wr-body > *:nth-child(4) { animation-delay: 240ms; } .wr-body > *:nth-child(5) { animation-delay: 320ms; }
 @keyframes wr-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.wrap.still .wr-body > * { animation: none; }
+.story.still .wr-body > * { animation: none; }
 .wr-eyebrow { font-size: 13px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; opacity: var(--sl-o); }
 .wr-big { font-size: 96px; line-height: .95; font-weight: 750; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .wr-of { font-size: 44px; opacity: .6; letter-spacing: 0; }

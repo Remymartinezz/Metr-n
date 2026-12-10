@@ -845,10 +845,10 @@ function viewTracker() {
     return `<div class="hrow${canTime ? ' can-time' : ''}">
       <button class="habit ${ui.pop === h.id ? 'pop' : ''}" style="--dc:var(--dom-${h.domain})" data-act="toggle" data-v="${h.id}" aria-pressed="${done}">
         <span class="tick tick-c" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8.5"/></svg></span>
-        <span class="n"><b>${esc(h.name)}</b><small>${fmtDur(lg ? lg.h : h.h)}</small></span>
+        <span class="n"><b>${esc(h.name)}</b></span>
       </button>
+      <button class="hdur-pill" data-act="edit" data-v="${h.id}" aria-label="${esc(h.name)} : ${fmtDur(lg ? lg.h : h.h)}. Modifier le temps et l'habitude">${fmtDur(lg ? lg.h : h.h)}</button>
       ${canTime ? `<button class="chrono-btn${running ? ' on' : ''}" data-act="${running ? 'chrono-stop' : 'chrono-start'}" data-v="${h.id}" aria-label="${running ? 'Arrêter le chrono' : 'Lancer le chrono'} pour ${esc(h.name)}">${running ? CHRONO_STOP : CHRONO_PLAY}</button>` : ``}
-      <button class="pen more" data-act="edit" data-v="${h.id}" aria-label="Détails de ${esc(h.name)}"><span aria-hidden="true">›</span></button>
       ${running ? `<div class="hdur hrun"><span>Chrono en cours</span><b class="chrono-t" aria-live="off">${fmtClock(Date.now() - S.timer.t0)}</b>
         <button class="stop" data-act="chrono-stop" data-v="${h.id}">Arrêter</button></div>` : ``}
     </div>`;
@@ -885,20 +885,12 @@ function viewTracker() {
 // Réglages : le même contenu, en page (onglet du bas) ou en feuille (démo)
 function viewSettings() {
   const perm = typeof Notification === 'undefined' ? 'non-supporte' : Notification.permission;
+  // Trois blocs : ce qui te concerne, ce que tu vois, tes données
   return `
+    <section class="set-grp"><h2 class="set-h">Moi</h2>
       <span class="lbl">Mon rythme</span>
       <div class="seg">${RHYTHMS.map(([id, n]) => `<button data-act="rhythm" data-v="${id}" aria-pressed="${S.rhythm === id}">${n}</button>`).join('')}</div>
       <p class="cap" style="margin-top:10px;text-align:left;padding:0">Calme : plus de sport, de social et de projets. Chargé (examens) : plus d'études, moins de sport et de social. Ta mesure se déplace, sans jugement.</p>
-
-      <span class="lbl">Accessibilité</span>
-      <p class="cap" style="margin:0 0 12px;text-align:left;padding:0">Les couleurs sont toujours doublées par une forme et un nom. Ces réglages vont plus loin.</p>
-      <div class="seg" role="group" aria-label="Taille du texte">${[['0', 'Texte normal'], ['1', 'Grand'], ['2', 'Très grand']].map(([v, n]) => `<button data-act="a11y-text" data-v="${v}" aria-pressed="${a11y().text === +v}">${n}</button>`).join('')}</div>
-      ${[['contrast', 'Contraste renforcé', 'Texte plus noir, bords plus nets'], ['motion', 'Moins d\'animations', 'Presque aucun mouvement'], ['labels', 'Noms toujours visibles', 'Le domaine écrit sur chaque habitude']].map(([k, t, s]) =>
-        `<div class="rem a11y-row"><span class="rem-t"><b>${t}</b><small>${s}</small></span><button class="switch" role="switch" aria-checked="${a11y()[k]}" data-act="a11y-toggle" data-v="${k}" aria-label="${t}"><i></i></button></div>`).join('')}
-
-      <div class="rem a11y-row"><span class="rem-t"><b>Il s’endort à 23 h</b><small>La nuit, l’écran se repose : une phrase et lui qui dort</small></span><button class="switch" role="switch" aria-checked="${S.night !== false}" data-act="night-toggle" aria-label="Mode nuit"><i></i></button></div>
-      <button class="erow" data-act="open-breathe"><span><b>Pause de 5 minutes</b><br><small>Il gonfle, il se dégonfle, tu respires. (Appui long sur lui, en haut)</small></span><span class="chev">›</span></button>
-
       <span class="lbl">Mes rappels</span>
       <p class="cap" style="margin:0 0 10px;text-align:left;padding:0">Tu écris tes rappels toi-même. Metrön n’en ajoute aucun.</p>
       ${(S.reminders || []).map(r => `<div class="rem rem-item"><span class="rem-t">${esc(r.text)}</span><span class="rem-h">${r.time}</span>
@@ -909,7 +901,18 @@ function viewSettings() {
         <button class="rem-plus" data-act="rem-add">Ajouter</button>
       </div>
       <p class="cap" style="margin-top:8px;text-align:left;padding:0">${perm === 'denied' ? `Les notifications sont bloquées dans ton navigateur : tes rappels s’afficheront seulement dans l’app.` : perm === 'non-supporte' ? `Ce navigateur ne gère pas les notifications : tes rappels s’afficheront dans l’app.` : `Un rappel arrive tant que Metrön est ouverte ou installée sur ton écran d'accueil. App fermée, il faudra une app native.`}</p>
-
+      <span class="lbl">Souffler</span>
+      <button class="erow" data-act="open-breathe"><span><b>Pause de 5 minutes</b><br><small>Il gonfle, il se dégonfle, tu respires. (Appui long sur lui, en haut)</small></span><span class="chev">›</span></button>
+    </section>
+    <section class="set-grp"><h2 class="set-h">Affichage</h2>
+      <span class="lbl">Accessibilité</span>
+      <p class="cap" style="margin:0 0 12px;text-align:left;padding:0">Les couleurs sont toujours doublées par une forme et un nom. Ces réglages vont plus loin.</p>
+      <div class="seg" role="group" aria-label="Taille du texte">${[['0', 'Texte normal'], ['1', 'Grand'], ['2', 'Très grand']].map(([v, n]) => `<button data-act="a11y-text" data-v="${v}" aria-pressed="${a11y().text === +v}">${n}</button>`).join('')}</div>
+      ${[['contrast', 'Contraste renforcé', 'Texte plus noir, bords plus nets'], ['motion', 'Moins d\'animations', 'Presque aucun mouvement'], ['labels', 'Noms toujours visibles', 'Le domaine écrit sur chaque habitude']].map(([k, t, s]) =>
+        `<div class="rem a11y-row"><span class="rem-t"><b>${t}</b><small>${s}</small></span><button class="switch" role="switch" aria-checked="${a11y()[k]}" data-act="a11y-toggle" data-v="${k}" aria-label="${t}"><i></i></button></div>`).join('')}
+      <div class="rem a11y-row"><span class="rem-t"><b>Il s’endort à 23 h</b><small>La nuit, l’écran se repose : une phrase et lui qui dort</small></span><button class="switch" role="switch" aria-checked="${S.night !== false}" data-act="night-toggle" aria-label="Mode nuit"><i></i></button></div>
+    </section>
+    <section class="set-grp"><h2 class="set-h">Données et app</h2>
       <span class="lbl">Sur ton téléphone</span>
       ${installEvt ? `<button class="erow" data-act="install"><span><b>Installer Metrön</b><br><small>Ajoute l'icône à ton écran d'accueil</small></span><span class="chev">›</span></button>`
         : `<div class="erow plain"><span><b>Écran d'accueil</b><br><small>Menu du navigateur › « Ajouter à l'écran d'accueil ». Appui long sur l'icône : « Cocher la prochaine ».</small></span></div>`}
@@ -925,6 +928,7 @@ function viewSettings() {
       <button class="erow" data-act="restart-today"><span><b>Repartir d'aujourd'hui</b><br><small>Garde tes habitudes, range l'historique : on recommence à observer</small></span><span class="chev">›</span></button>
       <button class="erow" data-act="retake"><span><b>Refaire le questionnaire</b><br><small>4 questions, ton tracker sera recomposé</small></span><span class="chev">›</span></button>
       <button class="erow" data-act="wipe"><span><b>Tout remettre à zéro</b><br><small>Efface tes habitudes et ton historique</small></span><span class="chev">›</span></button>
+    </section>
 `;
 }
 function openSheet(id) { ui.sheetBack = ui.sheet === 'tracker' && id !== 'tracker' ? 'tracker' : null; ui.sheet = id; renderSheet(); }
@@ -1422,7 +1426,7 @@ function previewScreen(n) {
     case 'domaine-etudes': case 'domaine-sport': case 'domaine-sommeil': case 'domaine-social': case 'domaine-repos': case 'domaine-projets':
       seedMonth(); ui.filter = n.slice(8); break;
     case 'edit': seedMonth(); ui.sheet = S.habits[0].id; break;
-    case 'settings': seedMonth(); ui.sheet = 'settings'; break;
+    case 'settings': seedMonth(); ui.tab = 'settings'; break;
   }
 }
 

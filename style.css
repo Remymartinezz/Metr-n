@@ -1179,3 +1179,22 @@ html[data-motion="off"] .bubble-row { animation: none; }
 .chart-say { font-size: 21px; line-height: 1.2; font-weight: 650; letter-spacing: -.015em; color: var(--sl-i, var(--ink)); margin: 4px 0 10px; }
 .chart-how { font-size: 13.5px; line-height: 1.4; color: var(--sl-i, var(--ink)); opacity: var(--sl-o, .75); margin-top: 10px; }
 .stack .slide-card .cap { display: none; }
+/* Fiche d'un domaine */
+.dsh-head { display: flex; align-items: center; gap: 12px; }
+.dsh-head > .ddot { width: 28px; height: 28px; flex: none; }
+.dsh-head > div { flex: 1; }
+.dsh-say { font-size: 24px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; }
+.dsh-why { margin-top: 10px; font-size: 15.5px; line-height: 1.45; color: var(--ink); opacity: .8; }
+.dsh-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.dsh-nums div { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.dsh-nums b { display: block; font-size: 20px; font-weight: 650; }
+.dsh-nums small { color: var(--muted); font-size: 13px; }
+.dsh-track { position: relative; height: 12px; border-radius: 8px; margin-top: 18px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.dsh-track .bal-zone { position: absolute; top: 0; bottom: 0; left: 40%; width: 30%; background: var(--band); border-radius: 8px; }
+.dsh-track .bal-dot { position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%; transform: translate(-50%, -50%) !important; box-shadow: 0 0 0 3px var(--surface); }
+.dsh-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.dsh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dsh-days span { display: grid; justify-items: center; gap: 6px; padding: 8px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.dsh-days small { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+.dsh-days .ddot { width: 12px; height: 12px; margin: 0; background: var(--line); }
+.sheet-actions .cta.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }

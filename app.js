@@ -618,7 +618,7 @@ function viewFocusCta(m) {
     <h3 class="cta-title">${esc(off.name)}</h3>
     <p class="cta-sub">${low ? `Un peu en dessous de ta mesure. Une petite habitude suffit.` : `Au-dessus de ta mesure. Tu peux lever le pied.`}</p>
     <div class="cta-gauge" aria-hidden="true"><div class="gtrack"><i class="gzone"></i><i class="gmark" style="left:${off.p * 100}%;transform:translateX(-${off.p * 100}%);background:var(--dom-${off.id}-focus)"></i></div><small>ta mesure au centre</small></div>
-    <div class="cta-row"><button class="cta-btn" data-act="focus" data-v="${off.id}">Voir ses habitudes</button></div>
+    <div class="cta-row"><button class="cta-btn" data-act="focus" data-v="${off.id}">Comprendre</button></div>
     ${off.s === 'high' ? `<div class="cta-hang">${chick({ mood: 'wide', flip: true, pal: off.id, look: [0, 0], deco: true })}</div>` : ``}
   </div>`;
 }
@@ -890,6 +890,48 @@ function viewTracker() {
     <button class="add" data-act="add">+ Ajouter une habitude</button>
 </div>`;
 }
+// La fiche d'un domaine, en clair : une phrase, des chiffres simples, les 7 jours, ses habitudes, une action
+function viewDomainSheet(id) {
+  // Toujours sur 7 jours : comme les habitudes (« x fois par semaine ») et la rangée des jours
+  const n = 7, x = measure(Date.now(), n).find(z => z.id === id);
+  const round = h => fmtDur(h >= 4 ? Math.round(h) : Math.round(h * 4) / 4);
+  if (!x) return `<div class="grab"></div><p class="cap">Aucune habitude dans ce domaine.</p>`;
+  const mine = S.habits.filter(h => h.domain === id);
+  const per = `ces 7 derniers jours`;
+  const low = x.s === 'low' || x.s === 'low2', high = x.s === 'high';
+  const head = x.s === 'obs' ? `On fait connaissance` : low ? `Un peu en dessous de ta mesure` : high ? `Au-dessus de ta mesure` : `Dans ta mesure`;
+  const why = x.s === 'obs' ? `Les premiers jours, Metrön observe. Ta mesure s'ajuste à ce que tu fais.`
+    : low ? `Tu y as passé moins de temps que ce que tu avais prévu. Rien de grave : une petite habitude suffit pour revenir.`
+    : high ? `Tu y as passé plus de temps que prévu. Tu peux lever le pied, ou garder ce rythme si c'est voulu.`
+    : `Tu y passes à peu près le temps que tu voulais. Rien à changer.`;
+  const days = lastDays();
+  return `<div class="grab"></div>
+    <div class="dsh-head" style="--dc:var(--dom-${id}-focus)">
+      <i class="ddot sh-${id}" style="background:var(--dom-${id})" aria-hidden="true"></i>
+      <div><p class="chart-q">${esc(x.name)}</p><h2 class="dsh-say">${head}</h2></div>
+      <button class="icon-btn" data-act="close-sheet" aria-label="Fermer">✕</button>
+    </div>
+    <p class="dsh-why">${why}</p>
+
+    <div class="dsh-nums">
+      <div><b>${round(x.v)}</b><small>fait ${per}</small></div>
+      <div><b>${round(x.t.min)} à ${round(x.t.max)}</b><small>ta mesure sur 7 jours</small></div>
+    </div>
+    <div class="dsh-track" aria-hidden="true"><i class="bal-zone"></i><i class="bal-dot" style="left:${x.p * 100}%;background:var(--dom-${id}-focus)"></i></div>
+    <p class="dsh-legend"><span>moins</span><span>ta mesure</span><span>plus</span></p>
+
+    <span class="lbl">Ces 7 jours</span>
+    <div class="dsh-days">${days.map(d => { const on = S.logs.some(l => l.day === d && l.domain === id); const dt = new Date(d + 'T12:00');
+      return `<span class="${on ? 'on' : ''}"><small>${dt.toLocaleDateString('fr-CH', { weekday: 'narrow' })}</small><i class="ddot sh-${id}"${on ? ` style="background:var(--dom-${id})"` : ``}></i></span>`; }).join('')}</div>
+
+    <span class="lbl">Ses habitudes</span>
+    ${mine.map(h => `<button class="erow" data-act="edit" data-v="${h.id}"><span><b>${esc(h.name || 'Sans nom')}</b><br><small>Prévu : ${fmtDur(h.h)}, ${h.w} fois par semaine · fait ${weekCount(h.id)} fois cette semaine</small></span><span class="chev">›</span></button>`).join('')}
+    <div class="sheet-actions">
+      ${low || x.s === 'obs' ? `<button class="cta" data-act="add-in" data-v="${id}">+ Ajouter une habitude</button>` : ``}
+      <button class="cta ${low || x.s === 'obs' ? 'ghost' : ''}" data-act="dom-journal" data-v="${id}">Noter dans ${esc(x.name)}</button>
+    </div>`;
+}
+
 // Réglages : le même contenu, en page (onglet du bas) ou en feuille (démo)
 function viewSettings() {
   const perm = typeof Notification === 'undefined' ? 'non-supporte' : Notification.permission;
@@ -939,19 +981,22 @@ function viewSettings() {
     </section>
 `;
 }
-function openSheet(id) { ui.sheetBack = ui.sheet === 'tracker' && id !== 'tracker' ? 'tracker' : null; ui.sheet = id; renderSheet(); }
+function openSheet(id) { ui.sheetBack = (ui.sheet === 'tracker' && id !== 'tracker') || (String(ui.sheet).startsWith('dom:') && !String(id).startsWith('dom:')) ? ui.sheet : null; ui.sheet = id; renderSheet(); }
 function renderSheet() {
   const sh = $('#sheet'), panel = $('#sheet-panel');
   const wasOpen = !sh.hidden;
   const show = html => { sh.hidden = false; if (wasOpen) panel.style.animation = 'none'; panel.innerHTML = html; };
   if (!ui.sheet && ui.tab === 'settings') { sh.hidden = true; ui.noAnim = true; render(); return; }
 
-  panel.classList.toggle('tall', ui.sheet === 'tracker');
+  panel.classList.toggle('tall', ui.sheet === 'tracker' || String(ui.sheet).startsWith('dom:'));
   if (ui.sheet === 'tracker') {
     return show(`<div class="grab"></div>
       <div class="tracker-top"><h2 class="h2">Mon tracker</h2><button class="icon-btn" data-act="close-sheet" aria-label="Fermer">✕</button></div>
       ${viewTracker()}`);
   }
+
+  // Fiche d'un domaine : où tu en es, ce que ça veut dire, ses habitudes, quoi faire
+  if (String(ui.sheet).startsWith('dom:')) return show(viewDomainSheet(ui.sheet.slice(4)));
 
   // Filtres : un seul bouton rond sur le tableau de bord, tout se règle ici
   if (ui.sheet === 'filters') {
@@ -1109,7 +1154,10 @@ document.addEventListener('click', e => {
     case 'wrap-next': wrapGo(1); break;
     case 'wrap-prev': wrapGo(-1); break;
     case 'wrap-close': closeWrap(); break;
-    case 'wrap-focus': closeWrap(); ui.tab = 'today'; ui.filter = v; ui.day = today(); redraw(); $('#screen').scrollTop = 0; break;
+    case 'wrap-focus': closeWrap(); openSheet('dom:' + v); break;
+    // Depuis la fiche : noter dans ce domaine (journal filtré) ou ajouter une habitude
+    case 'dom-journal': ui.sheet = null; ui.sheetBack = null; $('#sheet').hidden = true; ui.tab = 'today'; ui.filter = v; ui.day = today(); redraw(); $('#screen').scrollTop = 0; break;
+    case 'add-in': { const h = { id: uid(), domain: v, name: ``, h: .5, w: 3 }; S.habits.push(h); openSheet(h.id); setTimeout(() => $('#h-name')?.focus(), 520); break; }
     case 'bubble-off': S.bubbleOff = today(); save(); redraw(); break;
     case 'dismiss-banner': S.profile.dismissed = true; save(); redraw(); break;
 
@@ -1125,8 +1173,8 @@ document.addEventListener('click', e => {
     case 'tab': ui.tab = v; ui.slide = 0; ui.periodOpen = false; ui.animCurve = true; render(); $('#screen').scrollTop = 0; break;
     // La liste des habitudes vit sur la page « Aujourd'hui »
     case 'goto': case 'focus': {
-      // « Voir Social » : le journal filtré sur ce domaine (pastille choisie, jours où il a été fait, ses habitudes seulement)
-      if (act === 'focus') { ui.filter = v; ui.show = 'all'; ui.day = today(); }
+      // « Voir Social » : la fiche du domaine, qui explique où tu en es
+      if (act === 'focus') { openSheet('dom:' + v); break; }
       const was = ui.tab || 'today';
       ui.tab = 'today'; ui.slide = 0; redraw();
       if (act === 'focus' || was !== 'today') $('#screen').scrollTop = 0;

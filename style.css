@@ -1082,3 +1082,22 @@ html[data-motion="off"] .bubble-row { animation: none; }
 .bubble-btn { background: var(--sl-i); color: var(--sl); margin-top: 12px; padding: 9px 16px; font-size: 14.5px; }
 .bubble-x { color: var(--sl-i); opacity: .7; }
 .bubble-chick { width: 60px; }
+
+/* ---------- Page plus aérée : pas de logo, jours compacts, rond à cocher net ---------- */
+.hero.no-brand { padding-top: 0; }
+.days { margin: 14px 0 18px; gap: 6px; }
+.days button { padding: 6px 0 7px; border-radius: 12px; gap: 0; }
+.days b { font-size: 15px; line-height: 1.2; }
+.days small { font-size: 10.5px; }
+.days .dmark { height: 10px; margin-top: 3px; }
+.days .dmark .ddot { width: 8px; height: 8px; }
+/* Rond à cocher : vide = pas noté, plein de la couleur du domaine = noté */
+.tick.tick-c { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: none; display: grid; place-items: center; flex: none; }
+.tick.tick-c svg { width: 18px; height: 18px; fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: none; opacity: 0; transform: scale(.6); transition: opacity 250ms var(--ease), transform 250ms var(--ease); }
+.habit[aria-pressed="true"] .tick.tick-c, .phone.focused .habit[aria-pressed="true"] .tick.tick-c { background: var(--dc); border-color: var(--dc); }
+.habit[aria-pressed="true"] .tick.tick-c svg { opacity: 1; transform: none; }
+.habit[aria-pressed="true"], .phone.focused .habit[aria-pressed="true"] { background: color-mix(in srgb, var(--dc) 10%, var(--surface)); }
+.habit[aria-pressed="true"] .n small { color: var(--muted); }
+.habit.pop .tick.tick-c { animation: pop 450ms var(--ease); }
+.habit.pop .tick.tick-c svg { animation: none; }
+.hrow .habit { gap: 14px; }

@@ -713,6 +713,7 @@ function viewDashboard() {
   const banner = S.profile.starter && !S.profile.dismissed;
   // Les démos qui pointent un graphique ouvrent l'onglet Équilibre
   if (ui.slideName && BAL_NAMES.includes(ui.slideName)) ui.tab = 'balance';
+  ui.show = 'all';
   const tab = ui.tab || 'today';
   const slides = tab === 'balance' ? balanceSlides(m) : todaySlides(m);
   const SHOW = { all: `Tout`, todo: `Pas noté`, done: `Noté` };
@@ -724,7 +725,7 @@ function viewDashboard() {
 
   // Réglages : une vraie page, comme les deux autres onglets
   if (tab === 'settings') return `
-  <div class="hero hero-flat">${brand}<header class="head"><h1 class="h1">Réglages</h1></header></div>
+  <div class="hero hero-flat no-brand"><header class="head"><h1 class="h1">Réglages</h1></header></div>
   <section class="blk settings-page">${viewSettings()}</section>`;
 
   // Aujourd'hui : une ligne de résumé, puis ton journal tout de suite
@@ -732,11 +733,9 @@ function viewDashboard() {
     const dl = S.logs.filter(l => l.day === ui.day), dn = dl.length, dt = dl.reduce((a, l) => a + l.h, 0);
     const sum = [ui.day === today() ? date : ``, dn ? `${dn} notée${plural(dn)} · ${fmtDur(dt)}` : `Rien de noté pour l'instant`].filter(Boolean).join(' · ');
     return `
-  <div class="hero hero-flat">
-    ${brand}
+  <div class="hero hero-flat no-brand">
     <header class="head">
-      <div class="head-line"><h1 class="h1">${esc(dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1))}</h1>
-        <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.show !== 'all'}">${FILTER}</button></div>
+      <div class="head-line"><h1 class="h1">${esc(dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1))}</h1></div>
       <p class="today-sum">${esc(sum)}</p>
     </header>
     ${slides.length ? stack : viewBubble(m)}
@@ -745,8 +744,7 @@ function viewDashboard() {
   }
 
   return `
-  <div class="hero hero-flat">
-    ${brand}
+  <div class="hero hero-flat no-brand">
     <header class="head">
       <div class="head-line">
         <p class="eyebrow">${esc(date)}</p>
@@ -846,7 +844,7 @@ function viewTracker() {
     const canTime = ui.day === today(), running = S.timer && S.timer.habit === h.id;
     return `<div class="hrow${canTime ? ' can-time' : ''}">
       <button class="habit ${ui.pop === h.id ? 'pop' : ''}" style="--dc:var(--dom-${h.domain})" data-act="toggle" data-v="${h.id}" aria-pressed="${done}">
-        <span class="tick" aria-hidden="true">${miniChick({ mood: done ? 'wink' : 'open', pal: done ? h.domain : 'original' })}</span>
+        <span class="tick tick-c" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4L18 8.5"/></svg></span>
         <span class="n"><b>${esc(h.name)}</b><small>${fmtDur(lg ? lg.h : h.h)}</small></span>
       </button>
       ${canTime ? `<button class="chrono-btn${running ? ' on' : ''}" data-act="${running ? 'chrono-stop' : 'chrono-start'}" data-v="${h.id}" aria-label="${running ? 'Arrêter le chrono' : 'Lancer le chrono'} pour ${esc(h.name)}">${running ? CHRONO_STOP : CHRONO_PLAY}</button>` : ``}

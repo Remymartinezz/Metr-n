@@ -663,7 +663,7 @@ function viewBubble(m) {
   const b = bubbleMsg(m); if (!b) return ``;
   return `<div class="bubble-row" role="status">
     <span class="bubble-chick" aria-hidden="true">${chick({ mood: b.mood, acc: b.acc || [], pal: b.pal, look: [1, 0], deco: true })}</span>
-    <div class="bubble"><b>${esc(b.t)}</b><small>${esc(b.s)}</small>
+    <div class="bubble" ${slStyle(b.act ? 'focus' : 'today')}><b>${esc(b.t)}</b><small>${esc(b.s)}</small>
       ${b.act ? `<button class="bubble-btn" data-act="${b.act}" data-v="${b.v}">${b.btn} ›</button>` : ``}
       <button class="bubble-x" data-act="bubble-off" aria-label="Masquer pour aujourd'hui">✕</button></div>
   </div>`;

@@ -1074,3 +1074,11 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 html[data-motion="off"] .bubble-row { animation: none; }
 @media (prefers-reduced-motion: reduce) { .bubble-row { animation: none; } }
 .bubble-row { margin-bottom: 18px; }
+/* Bulle bien visible : fond de couleur (bleu = info, ambre = à regarder), texte plus grand */
+.bubble { background: var(--sl); color: var(--sl-i); border: 0; padding: 16px 44px 16px 18px; box-shadow: 0 6px 18px color-mix(in srgb, var(--sl-i) 14%, transparent); }
+.bubble::after { content: ""; position: absolute; left: -7px; bottom: 10px; width: 16px; height: 16px; background: var(--sl); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.bubble b { font-size: 17px; line-height: 1.3; }
+.bubble small { color: var(--sl-i); opacity: var(--sl-o); font-size: 15px; margin-top: 4px; }
+.bubble-btn { background: var(--sl-i); color: var(--sl); margin-top: 12px; padding: 9px 16px; font-size: 14.5px; }
+.bubble-x { color: var(--sl-i); opacity: .7; }
+.bubble-chick { width: 60px; }

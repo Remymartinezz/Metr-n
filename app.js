@@ -646,6 +646,28 @@ function todaySlides(m) {
   if (!S.habits.length) s.push(['Aujourd\'hui', viewTodayCta()]);
   return s;
 }
+// La bulle d'arrivée : le poussin te dit UNE chose utile, la plus pertinente du moment
+function bubbleMsg(m) {
+  const logsToday = S.logs.filter(l => l.day === today()).length;
+  const off = m.filter(x => x.s !== 'in' && x.s !== 'obs').sort((a, b) => Math.abs(b.p - .55) - Math.abs(a.p - .55))[0];
+  const hr = new Date().getHours();
+  if (!S.habits.length) return null;
+  if (daysActive() < 4) return { mood: 'open', acc: ['loupe'], t: `Jour ${Math.max(1, daysActive())} : on fait connaissance.`, s: `Note ce que tu fais, sans te juger. Metrön s'adapte à toi.` };
+  if (off && (off.s === 'low' || off.s === 'low2')) return { mood: 'open', pal: off.id, t: `${off.name} est un peu en dessous de ta mesure.`, s: `Une petite habitude suffirait.`, act: 'focus', v: off.id, btn: `Voir` };
+  if (off && off.s === 'high') return { mood: 'wide', pal: off.id, t: `Beaucoup de ${off.name.toLowerCase()} ces jours.`, s: `Tu peux lever le pied, sans culpabiliser.`, act: 'focus', v: off.id, btn: `Voir` };
+  if (!logsToday) return { mood: 'open', t: hr < 12 ? `Bonjour ! Qu'as-tu prévu aujourd'hui ?` : `Qu'as-tu fait aujourd'hui ?`, s: `Note une activité quand tu veux.` };
+  return { mood: 'happy', t: `Tu es dans ta mesure.`, s: `Rien à corriger. Continue sans en faire plus.` };
+}
+function viewBubble(m) {
+  if (ui.day !== today() || S.bubbleOff === today()) return ``;
+  const b = bubbleMsg(m); if (!b) return ``;
+  return `<div class="bubble-row" role="status">
+    <span class="bubble-chick" aria-hidden="true">${chick({ mood: b.mood, acc: b.acc || [], pal: b.pal, look: [1, 0], deco: true })}</span>
+    <div class="bubble"><b>${esc(b.t)}</b><small>${esc(b.s)}</small>
+      ${b.act ? `<button class="bubble-btn" data-act="${b.act}" data-v="${b.v}">${b.btn} ›</button>` : ``}
+      <button class="bubble-x" data-act="bubble-off" aria-label="Masquer pour aujourd'hui">✕</button></div>
+  </div>`;
+}
 // Page « Équilibre » : tout empilé, de haut en bas. Avant 7 jours, une seule carte qui explique ce qui arrive.
 const BAL_NAMES = ['Équilibre', 'À regarder', 'Évolution', 'Régularité', 'Répartition'];
 function balanceSlides(m) {
@@ -717,7 +739,7 @@ function viewDashboard() {
         <button class="icon-btn filter-btn" data-act="open-filters" aria-label="Filtrer" data-on="${ui.show !== 'all'}">${FILTER}</button></div>
       <p class="today-sum">${esc(sum)}</p>
     </header>
-    ${stack}
+    ${slides.length ? stack : viewBubble(m)}
   </div>
   <section class="blk tracker-inline">${viewTracker()}</section>`;
   }
@@ -1073,6 +1095,7 @@ document.addEventListener('click', e => {
       if (ui.step <= ui.obMin) { ui.onboarding = false; redraw(); }
       else { ui.step--; ui.dir = 'bck'; render(); $('#screen').scrollTop = 0; }
       break;
+    case 'bubble-off': S.bubbleOff = today(); save(); redraw(); break;
     case 'dismiss-banner': S.profile.dismissed = true; save(); redraw(); break;
 
     // Période de l'équilibre
@@ -1090,7 +1113,7 @@ document.addEventListener('click', e => {
       // « Voir ses habitudes » : on descend jusqu'au groupe de ce domaine dans le journal
       if (act === 'focus') { ui.filter = 'all'; ui.show = 'all'; }
       ui.tab = 'today'; ui.slide = 0; redraw();
-      (act === 'focus' && $(`.hgrp[data-dom="${v}"]`) || $('#habits-blk'))?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); break;
+      requestAnimationFrame(() => (act === 'focus' && $(`.hgrp[data-dom="${v}"]`) || $('#habits-blk'))?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })); break;
     }
     case 'slide-name': ui.tab = 'balance'; ui.slideName = v; ui.animCurve = true; render(); break;
     case 'show-cycle': ui.show = { all: 'todo', todo: 'done', done: 'all' }[ui.show]; redraw(); break;

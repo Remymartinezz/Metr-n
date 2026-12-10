@@ -1060,3 +1060,17 @@ html[data-motion="off"] .island .isl-txt b.scroll { animation: none !important; 
 .dom-pick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -24px; margin-right: -24px; padding: 0 24px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 32px), transparent); }
 .dom-pick::-webkit-scrollbar { display: none; }
 .dom-pick .chip { flex: none; white-space: nowrap; }
+/* Bulle d'arrivée : le poussin parle, une seule chose utile */
+.bubble-row { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; }
+.bubble-chick { flex: none; width: 54px; }
+.bubble-chick svg { width: 100%; height: auto; display: block; }
+.bubble { position: relative; flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 20px 20px 20px 6px; padding: 12px 40px 12px 14px; }
+.bubble b { display: block; font-size: 15px; font-weight: 620; line-height: 1.3; }
+.bubble small { display: block; margin-top: 3px; color: var(--muted); font-size: 13.5px; line-height: 1.35; }
+.bubble-btn { margin-top: 8px; border: 0; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 600; }
+.bubble-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; background: transparent; color: var(--muted); font-size: 14px; border-radius: 50%; }
+.rise .bubble-row { animation: bubble-in 420ms var(--ease) both; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+html[data-motion="off"] .bubble-row { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bubble-row { animation: none; } }
+.bubble-row { margin-bottom: 18px; }

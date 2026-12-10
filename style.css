@@ -1198,3 +1198,7 @@ html[data-motion="off"] .bubble-row { animation: none; }
 .dsh-days small { font-size: 11px; color: var(--muted); text-transform: uppercase; }
 .dsh-days .ddot { width: 12px; height: 12px; margin: 0; background: var(--line); }
 .sheet-actions .cta.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+
+/* Écrans : un téléphone debout ; Obligations : une petite maison */
+.ddot.sh-ecrans { border-radius: 3px; clip-path: inset(0 20% round 3px); }
+.ddot.sh-obligations { border-radius: 0; clip-path: polygon(50% 2%, 100% 42%, 100% 100%, 0 100%, 0 42%); }

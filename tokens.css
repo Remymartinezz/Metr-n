@@ -31,6 +31,8 @@
   --dom-social:  #EA580C;   /* orange  · échange, chaleur */
   --dom-repos:   #16A34A;   /* vert    · détente, respiration */
   --dom-projets: #9333EA;   /* violet  · créativité, ambition */
+  --dom-ecrans:  #DB2777;   /* rose    · notifications, lumière d'écran */
+  --dom-obligations: #92603A; /* terre   · le quotidien, le concret */
 
   /* — Quand on est sur UN domaine : une vraie personnalité, très différente des autres et de la couleur de base.
        Tout l'écran s'y adapte (carte du haut, filtres, cases cochées, fond teinté). — */
@@ -40,6 +42,8 @@
   --dom-social-focus:  #FF9F0A;   /* ambre         · chaleureux, solaire */
   --dom-repos-focus:   #0B7A4B;   /* vert forêt    · posé, respirant */
   --dom-projets-focus: #D61FC0;   /* fuchsia       · audacieux, créatif */
+  --dom-ecrans-focus:  #F0157A;   /* rose néon     · vif, lumineux */
+  --dom-obligations-focus: #8A4B1C; /* brun cuivré   · solide, terre à terre */
 
   /* — Quand tout est équilibré : une seule couleur pour l'harmonie générale — */
   --dom-balance: #0EA5A4;   /* turquoise (option 1) ; autres idées : #3B82F6 bleu lumineux, #14B8A6 vert d'eau */
@@ -138,7 +142,7 @@
 html[data-contrast="high"] {
   --bg: #FFFFFF; --surface: #FFFFFF; --ink: #000000; --muted: #3A332C; --line: #5A544A; --track: #CFCBBF;
   --band: #F2E85A; --band-ink: #3A2600; --low: #164E7A; --high: #7A4A00;
-  --dom-etudes: #1D4ED8; --dom-sport: #B91C1C; --dom-sommeil: #3730A3; --dom-social: #B45309; --dom-repos: #15803D; --dom-projets: #7E22CE; --dom-balance: #0B7C7B;
+  --dom-etudes: #1D4ED8; --dom-sport: #B91C1C; --dom-sommeil: #3730A3; --dom-social: #B45309; --dom-repos: #15803D; --dom-projets: #7E22CE; --dom-ecrans: #BE185D; --dom-obligations: #6B3A14; --dom-balance: #0B7C7B;
   --sl-today: #D6ECFF;   --sl-today-ink: #00152B;   --sl-today-op: 1;
   --sl-start: #D6E8FA;   --sl-start-ink: #001A33;   --sl-start-op: 1;
   --sl-focus: #FFE9B0;   --sl-focus-ink: #3A1B00;   --sl-focus-op: 1;

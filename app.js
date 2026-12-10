@@ -12,7 +12,11 @@ const CAT = {
   social:  { name: `Social`,  habits: [{ n: `Voir des proches`, h: 2, w: 2 }, { n: `Appeler quelqu'un`, h: .5, w: 2 }, { n: `Sortie entre amis`, h: 3, w: 1 }] },
   repos:   { name: `Repos`,   habits: [{ n: `Pause sans écran`, h: .5, w: 5 }, { n: `Soirée tranquille`, h: 2, w: 2 }, { n: `Lecture ou musique`, h: 1, w: 3 }] },
   projets: { name: `Projets`, habits: [{ n: `Avancer sur mon projet`, h: 1.5, w: 3 }, { n: `Explorer, créer`, h: .5, w: 3 }, { n: `Apprendre une compétence`, h: 1, w: 2 }] },
+  ecrans:  { name: `Écrans`,  habits: [{ n: `Réseaux sociaux`, h: 1, w: 7 }, { n: `Séries ou vidéos`, h: 1, w: 4 }, { n: `Jeux vidéo`, h: 1.5, w: 3 }] },
+  obligations: { name: `Obligations`, habits: [{ n: `Préparer à manger`, h: .5, w: 5 }, { n: `Ménage et rangement`, h: .5, w: 3 }, { n: `Courses`, h: .75, w: 2 }, { n: `Papiers et administratif`, h: .5, w: 1 }] },
 };
+// Écrans et obligations : la mesure est un plafond. En faire moins n'est jamais un manque.
+const CEIL = ['ecrans', 'obligations'];
 const ORDER = Object.keys(CAT);
 
 // Pour un·e jeune actif·ve, « Études » devient « Travail »
@@ -171,6 +175,7 @@ function measure(at = Date.now(), n = ui.period) {
     const planned = S.habits.filter(h => h.domain === id).reduce((a, h) => a + h.h * h.w, 0) * (k[id] || 1) * (n / 7) * factor;
     const v = S.logs.filter(l => l.domain === id && inWindow(l.day, n, at)).reduce((a, l) => a + l.h, 0);
     const t = neuroWide() ? { min: planned * .7, max: planned * 1.3 } : { min: planned * .8, max: planned * 1.2 };
+    if (CEIL.includes(id)) t.min = 0;            // plafond : de 0 jusqu'au haut de la mesure
     let s;
     if (v < t.min) s = v < t.min * .6 ? 'low2' : 'low';
     else s = v > t.max ? 'high' : 'in';
@@ -356,7 +361,7 @@ function viewOnboarding() {
       ok: !!d.rhythm,
     },
     {
-      q: `Et au quotidien, tu fais quoi ?`, sub: `Ce que tu fais déjà, même hors de tes priorités. Ce n’est pas une liste d’obligations.`,
+      q: `Et au quotidien, tu fais quoi ?`, sub: `Ce que tu fais déjà, même hors de tes priorités. Ce n’est pas une liste de choses à faire.`,
       body: [...ORDER.filter(id => d.domains.includes(id)), ...ORDER.filter(id => !d.domains.includes(id))].map((id, n) => `
         ${n === d.domains.length ? `<p class="grp grp-other">Autres domaines</p>` : ``}<p class="grp">${esc(lab(id))}</p>
         <div class="wrap">${CAT[id].habits.map((t, k) => {
@@ -661,7 +666,7 @@ function bubbleMsg(m) {
   if (!S.habits.length) return null;
   if (daysActive() < 4) return { mood: 'open', acc: ['loupe'], t: `Jour ${Math.max(1, daysActive())} : on fait connaissance.`, s: `Note ce que tu fais, sans te juger. Metrön s'adapte à toi.` };
   if (off && (off.s === 'low' || off.s === 'low2')) return { mood: 'open', pal: off.id, t: `${off.name} est un peu en dessous de ta mesure.`, s: `Une petite habitude suffirait.`, act: 'focus', v: off.id, btn: `Voir` };
-  if (off && off.s === 'high') return { mood: 'wide', pal: off.id, t: `Beaucoup de ${off.name.toLowerCase()} ces jours.`, s: `Tu peux lever le pied, sans culpabiliser.`, act: 'focus', v: off.id, btn: `Voir` };
+  if (off && off.s === 'high') return { mood: 'wide', pal: off.id, t: `Beaucoup ${/^[aeiouyéèêh]/i.test(off.name) ? `d'` : `de `}${off.name.toLowerCase()} ces jours.`, s: `Tu peux lever le pied, sans culpabiliser.`, act: 'focus', v: off.id, btn: `Voir` };
   if (!logsToday) return { mood: 'open', t: hr < 12 ? `Bonjour ! Qu'as-tu prévu aujourd'hui ?` : `Qu'as-tu fait aujourd'hui ?`, s: `Note une activité quand tu veux.` };
   return { mood: 'happy', t: `Tu es dans ta mesure.`, s: `Rien à corriger. Continue sans en faire plus.` };
 }
@@ -775,7 +780,7 @@ function viewDashboard() {
       ${rows.map(x => `<li>
         <div class="row-head"><span class="row-name"><i class="ddot sh-${x.id}" style="background:var(--dom-${x.id})" aria-hidden="true"></i><b>${esc(x.name)}</b></span><span class="row-state" data-s="${x.s}">${WORDS[x.s]}</span></div>
         <div class="track"><div class="zone"></div><div class="mark" data-id="${x.id}" data-p="${x.p}" style="left:${(prevMark[x.id] ?? 0) * 100}%;transform:translateX(-${(prevMark[x.id] ?? 0) * 100}%)">${miniChick({ acc: [DOM_ACC[x.id]], pal: x.id, mood: { in: 'happy', obs: 'open', low: 'closed', low2: 'closed', high: 'wide' }[x.s] })}</div></div>
-        <div class="row-foot"><span class="row-num"><b>${fmt1(x.v)} h</b> sur ${fmt1(x.t.min)} à ${fmt1(x.t.max)} h</span>${x.s === 'low' || x.s === 'low2' || x.s === 'high' ? `<button class="row-act" data-act="focus" data-v="${x.id}">${x.s === 'high' ? `Voir ses habitudes` : `Une petite habitude ?`} ›</button>` : ``}</div>
+        <div class="row-foot"><span class="row-num"><b>${fmt1(x.v)} h</b> ${x.t.min ? `sur ${fmt1(x.t.min)} à ${fmt1(x.t.max)} h` : `sur ${fmt1(x.t.max)} h au plus`}</span>${x.s === 'low' || x.s === 'low2' || x.s === 'high' ? `<button class="row-act" data-act="focus" data-v="${x.id}">${x.s === 'high' ? `Voir ses habitudes` : `Une petite habitude ?`} ›</button>` : ``}</div>
       </li>`).join('')}
     </ul>
     ${hiddenN ? `<button class="row-act more-doms" data-act="all-doms">${ui.allDoms ? `Masquer les domaines non pratiqués` : `Voir les ${hiddenN} autre${plural(hiddenN)} domaine${plural(hiddenN)}`} ›</button>` : ``}
@@ -903,6 +908,7 @@ function viewDomainSheet(id) {
   const why = x.s === 'obs' ? `Les premiers jours, Metrön observe. Ta mesure s'ajuste à ce que tu fais.`
     : low ? `Tu y as passé moins de temps que ce que tu avais prévu. Rien de grave : une petite habitude suffit pour revenir.`
     : high ? `Tu y as passé plus de temps que prévu. Tu peux lever le pied, ou garder ce rythme si c'est voulu.`
+    : CEIL.includes(id) ? `Tu restes sous ce que tu t'étais donné. Rien à changer.`
     : `Tu y passes à peu près le temps que tu voulais. Rien à changer.`;
   const days = lastDays();
   return `<div class="grab"></div>
@@ -915,7 +921,7 @@ function viewDomainSheet(id) {
 
     <div class="dsh-nums">
       <div><b>${round(x.v)}</b><small>fait ${per}</small></div>
-      <div><b>${round(x.t.min)} à ${round(x.t.max)}</b><small>ta mesure sur 7 jours</small></div>
+      <div><b>${CEIL.includes(id) ? `jusqu'à ${round(x.t.max)}` : `${round(x.t.min)} à ${round(x.t.max)}`}</b><small>ta mesure sur 7 jours</small></div>
     </div>
     <div class="dsh-track" aria-hidden="true"><i class="bal-zone"></i><i class="bal-dot" style="left:${x.p * 100}%;background:var(--dom-${id}-focus)"></i></div>
     <p class="dsh-legend"><span>moins</span><span>ta mesure</span><span>plus</span></p>
@@ -1487,7 +1493,7 @@ function previewScreen(n) {
     case 'envers': seedMonth(); ui.fakeStatus = { etudes: 'in', sport: 'high', sommeil: 'in', social: 'in', repos: 'in', projets: 'in' }; ui.slideName = 'À regarder'; break;
     case 'envers-domaine': seedMonth(); ui.fakeStatus = { etudes: 'in', sport: 'high', sommeil: 'in', social: 'in', repos: 'in', projets: 'in' }; ui.filter = 'sport'; break;
     case 'pause': seedMonth(); ui.sheet = 'breathe'; break;
-    case 'domaine-etudes': case 'domaine-sport': case 'domaine-sommeil': case 'domaine-social': case 'domaine-repos': case 'domaine-projets':
+    case 'domaine-etudes': case 'domaine-sport': case 'domaine-sommeil': case 'domaine-social': case 'domaine-repos': case 'domaine-projets': case 'domaine-ecrans': case 'domaine-obligations':
       seedMonth(); ui.filter = n.slice(8); break;
     case 'edit': seedMonth(); ui.sheet = S.habits[0].id; break;
     case 'settings': seedMonth(); ui.tab = 'settings'; break;

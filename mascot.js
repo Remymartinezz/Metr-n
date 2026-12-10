@@ -38,6 +38,8 @@ const PALS = {
   social:   { name: 'Social',    beak: '#C62828' },
   repos:    { name: 'Repos',     beak: '#F2B84B' },
   projets:  { name: 'Projets',   beak: '#FFC93C' },
+  ecrans:   { name: 'Écrans',    beak: '#FFB74D' },
+  obligations: { name: 'Obligations', beak: '#FFB020' },
 };
 Object.keys(PALS).forEach(k => {
   if (k === 'original') return;
@@ -92,6 +94,10 @@ const ACC = {
   ampoule:   { name: 'Idée !', dom: 'projets', note: 'Une idée vient d\'arriver.', mood: 'wide', front: () => `<g transform="translate(350 -50)"><circle r="68" fill="#FFEB3B" stroke="#F9A825" stroke-width="9"/><rect x="-28" y="62" width="56" height="38" rx="9" fill="#9E9E9E"/><path d="M-22 -8Q0 36 22 -8" stroke="#F9A825" stroke-width="9" fill="none" stroke-linecap="round"/><g stroke="#F9A825" stroke-width="9" stroke-linecap="round"><path d="M-125 -66L-98 -52M125 -66L98 -52M0 -130V-104"/></g></g>` },
   pinceau:   { name: 'Pinceau', dom: 'projets', note: 'Créer, essayer.', mood: 'happy', front: () => `<g transform="translate(56 20) rotate(26 625 210)"><rect x="607" y="30" width="34" height="190" rx="11" fill="#8D6E63"/><rect x="602" y="212" width="44" height="44" fill="#BDBDBD"/><path d="M602 256Q624 350 646 256Z" fill="#9333EA"/></g><circle cx="80" cy="560" r="26" fill="#9333EA"/><circle cx="130" cy="610" r="16" fill="#9333EA"/>` },
   fusee:     { name: 'Fusée', dom: 'projets', note: 'Un projet qui décolle.', mood: 'wide', front: () => `<g transform="translate(676 -22) rotate(38) scale(.9)"><path d="M0 -105Q48 -40 36 55H-36Q-48 -40 0 -105Z" fill="#fff" stroke="${INK}" stroke-width="7"/><circle cy="-22" r="16" fill="#2D7BB4"/><path d="M-36 24L-72 80L-36 56Z M36 24L72 80L36 56Z" fill="#DC2626"/><path d="M-16 66Q0 135 16 66Z" fill="#FF9800"/></g>` },
+  telephone: { name: 'Téléphone', dom: 'ecrans', note: 'Juste un petit scroll.', mood: 'focus', front: () => `<g transform="translate(500 430) rotate(12)"><rect width="140" height="230" rx="26" fill="#263238"/><rect x="12" y="22" width="116" height="180" rx="12" fill="#F8BBD9"/><rect x="28" y="44" width="84" height="14" rx="7" fill="#fff" opacity=".9"/><rect x="28" y="72" width="60" height="14" rx="7" fill="#fff" opacity=".7"/><rect x="28" y="100" width="72" height="14" rx="7" fill="#fff" opacity=".7"/><circle cx="128" cy="14" r="20" fill="#E91E63" stroke="#fff" stroke-width="6"/></g>` },
+  manette:   { name: 'Manette', dom: 'ecrans', note: 'Une partie, pas dix.', mood: 'happy', front: () => `<g transform="translate(470 520)"><path d="M0 40Q0 0 50 0H170Q220 0 220 40L240 120Q245 150 215 150Q195 150 180 125L165 100H55L40 125Q25 150 5 150Q-25 150 -20 120Z" fill="#455A64"/><path d="M45 50V90M25 70H65" stroke="#ECEFF1" stroke-width="14" stroke-linecap="round"/><circle cx="165" cy="55" r="11" fill="#EF5350"/><circle cx="190" cy="80" r="11" fill="#66BB6A"/></g>` },
+  panier:    { name: 'Panier de courses', dom: 'obligations', note: 'Les petites choses du quotidien.', mood: 'focus', front: () => `<g transform="translate(445 480)"><path d="M40 70Q40 -10 110 -10Q180 -10 180 70" fill="none" stroke="#6D4C41" stroke-width="14"/><path d="M110 -60L135 70" stroke="#E0A458" stroke-width="30" stroke-linecap="round"/><circle cx="72" cy="58" r="30" fill="#E53935"/><path d="M0 62H220L196 190Q193 205 178 205H42Q27 205 24 190Z" fill="#A1887F" stroke="#6D4C41" stroke-width="8"/><path d="M60 92V178M110 92V178M160 92V178" stroke="#6D4C41" stroke-width="7" opacity=".6"/></g>` },
+  balai:     { name: 'Balai', dom: 'obligations', note: 'Un coup de propre.', mood: 'happy', front: () => `<g transform="translate(600 120) rotate(18)"><rect x="-10" y="0" width="20" height="420" rx="10" fill="#8D6E63"/><path d="M-60 410H60L80 540H-80Z" fill="#FBC02D" stroke="#F57F17" stroke-width="8"/><path d="M-40 430L-52 530M0 430V532M40 430L52 530" stroke="#F57F17" stroke-width="6"/></g>` },
 
   // Fêtes
   boite:     { name: 'Boîte en carton', dom: 'fete', note: 'Il regarde par-dessus.', mood: 'wide', front: () => `<path d="M0 345H700L650 650H50Z" fill="#C9A06C"/><path d="M0 345L-40 280L110 315Z M700 345L740 280L590 315Z" fill="#D9B27C"/><path d="M0 345H700" stroke="#A5804F" stroke-width="14"/><rect x="270" y="420" width="160" height="54" rx="10" fill="#E5C894"/>` },
@@ -127,7 +133,7 @@ function chick({ mood = 'auto', acc = [], bg = '', reflet = true, pal = 'origina
 
 /* ---------- Pour l'app ---------- */
 // L'accessoire par défaut de chaque domaine
-const DOM_ACC = { etudes: 'lunettes', sport: 'course', sommeil: 'bonnet', social: 'soleil', repos: 'casque', projets: 'chantier' };
+const DOM_ACC = { etudes: 'lunettes', sport: 'course', sommeil: 'bonnet', social: 'soleil', repos: 'casque', projets: 'chantier', ecrans: 'telephone', obligations: 'panier' };
 
 // Une couleur CSS (variable, color-mix…) en #rrggbb : utile pour un SVG autonome (icône d'onglet, export)
 function resolveColor(v) {
